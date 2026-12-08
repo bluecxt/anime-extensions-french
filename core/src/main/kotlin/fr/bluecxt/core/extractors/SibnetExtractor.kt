@@ -7,14 +7,21 @@ import eu.kanade.tachiyomi.network.GET
 import fr.bluecxt.core.SIBNET_LOG
 import fr.bluecxt.core.model.ContentUnavailableException
 import fr.bluecxt.core.model.ExtractedSource
+import fr.bluecxt.core.model.ExtractionException
 import fr.bluecxt.core.utils.awaitSuccessOrUnavailable
 import fr.bluecxt.core.utils.defaultHeaders
+import fr.bluecxt.core.utils.video.detectMp4Resolution
 import keiyoushi.utils.useAsJsoup
 import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Fabrique centralisée des échecs d'extraction, pour limiter le nombre de `throw` par fonction.
+ */
+private fun extractionFailure(message: String): Nothing = throw ExtractionException(message)
 
 class SibnetExtractor(private val client: OkHttpClient) {
 
@@ -40,7 +47,7 @@ class SibnetExtractor(private val client: OkHttpClient) {
                 if (retryHtml.contains("Видео недоступно") || retryHtml.contains("Video not available")) {
                     throw ContentUnavailableException("Sibnet: Video explicitly marked as unavailable")
                 }
-                throw Exception("Could not find player script in Sibnet (Title: ${document.title()})")
+                extractionFailure("Could not find player script in Sibnet (Title: ${document.title()})")
             }
         }
 
@@ -53,10 +60,12 @@ class SibnetExtractor(private val client: OkHttpClient) {
             "https://${url.toHttpUrl().host}$slug"
         }
 
+        val height = client.detectMp4Resolution(videoUrl, headers)
+
         return listOf(
             ExtractedSource(
                 url = videoUrl,
-                quality = null, // TODO ajouter la qualité
+                quality = height?.let { "${it}p" },
                 headers = headers,
                 subtitleTracks = emptyList(),
                 audioTracks = emptyList(),

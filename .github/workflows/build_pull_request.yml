@@ -68,23 +68,23 @@ jobs:
           echo "!!! This PR will bumping extensions version that uses a modified lib"
 
       - name: Set up Java
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           java-version: 17
           distribution: temurin
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: true
 
       - id: generate-matrices
         name: Generate build matrices
         env:
-          TMDB_API: ${{ secrets.TMDB_API }}
-          TVDB_API: ${{ secrets.TVDB_API }}
-          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
-          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          TMDB_API: ${{ secrets.TMDB_API || 'dummy' }}
+          TVDB_API: ${{ secrets.TVDB_API || 'dummy' }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL || 'dummy' }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET || 'dummy' }}
         run: |
           python3 ./.github/scripts/generate-build-matrices.py origin/main ${{ secrets.SIGNING_KEY != '' && 'Release' || 'Debug' }}
 
@@ -104,13 +104,13 @@ jobs:
           persist-credentials: false
 
       - name: Set up Java
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           java-version: 17
           distribution: temurin
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: true
 
@@ -132,10 +132,10 @@ jobs:
           KISSKH_API: ${{ secrets.KISSKH_API }}
           KISSKH_SUB_API: ${{ secrets.KISSKH_SUB_API }}
           KAISVA: ${{ secrets.KAISVA }}
-          TMDB_API: ${{ secrets.TMDB_API }}
-          TVDB_API: ${{ secrets.TVDB_API }}
-          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
-          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          TMDB_API: ${{ secrets.TMDB_API || 'dummy' }}
+          TVDB_API: ${{ secrets.TVDB_API || 'dummy' }}
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL || 'dummy' }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET || 'dummy' }}
           MODULES: ${{ join(matrix.chunk.modules, ' ') }}
         run: |
           ./gradlew $MODULES

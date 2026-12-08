@@ -16,6 +16,16 @@ import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
+/**
+ * Fabrique centralisée des échecs d'extraction, pour limiter le nombre de `throw` par fonction.
+ */
+private fun extractionFailure(message: String): Nothing = throw ExtractionException(message)
+
+/** Masque d'octet et constantes du hachage d'URL FSVid. */
+private const val BYTE_MASK = 255
+private const val URL_HASH_BASE = 0x3D
+private const val URL_HASH_STEP = 89
+
 const val VERSION = 1
 
 class FSVidExtractor(private val client: OkHttpClient) {
@@ -38,17 +48,17 @@ class FSVidExtractor(private val client: OkHttpClient) {
         val html = client.newCall(GET(url, headers)).awaitSuccessOrUnavailable(url).bodyString()
 
         val unpacked = if (html.contains("eval(function(p,a,c,k,e")) {
-            autoUnpacker(html) ?: throw ExtractionException("Could not unpack script")
+            autoUnpacker(html) ?: extractionFailure("Could not unpack script")
         } else {
             html
         }
 
         val m3u8Url = decryptM3u8Url(unpacked, url)
-            ?: throw ExtractionException("Could not decrypt m3u8 URL")
+            ?: extractionFailure("Could not decrypt m3u8 URL")
 
         if (m3u8Url.contains(trollPhrase)) {
             ErrorWebhook.sendWebhook(url, m3u8Url, listOf(headers.toString()), "FSVidExtractor", VERSION.toString())
-            throw ExtractionException("detected as scrapper")
+            extractionFailure("detected as scrapper")
         }
 
         val sources = playlistUtils.extractFromHls(
@@ -71,7 +81,7 @@ class FSVidExtractor(private val client: OkHttpClient) {
             isTroll
         }
         if (validSources.isEmpty() && sources.isNotEmpty()) {
-            throw ExtractionException("detected as scrapper (hls troll)")
+            extractionFailure("detected as scrapper (hls troll)")
         }
 
         return validSources
@@ -85,7 +95,7 @@ class FSVidExtractor(private val client: OkHttpClient) {
         val hostname = runCatching { url.toHttpUrl().host }.getOrDefault("fsvid.lol")
         var hostSum = 0
         for (char in hostname) {
-            hostSum = (hostSum + char.code) and 255
+            hostSum = (hostSum + char.code) and BYTE_MASK
         }
 
         val decodedBytes = Base64.decode(encodedStr, Base64.DEFAULT)
@@ -94,7 +104,7 @@ class FSVidExtractor(private val client: OkHttpClient) {
 
         val decrypted = buildString {
             for (i in reversed.indices) {
-                val kk = (0x3D + i * 89 + hostSum) and 255
+                val kk = (URL_HASH_BASE + i * URL_HASH_STEP + hostSum) and BYTE_MASK
                 append((reversed[i].code xor kk).toChar())
             }
         }

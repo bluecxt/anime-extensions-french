@@ -10,13 +10,15 @@ import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
 import fr.bluecxt.core.extractors.WaveplayerExtractor
-import fr.bluecxt.core.preference.CommonPreferences
+import fr.bluecxt.core.monitoring.ErrorWebhook.sendWebhook
 import fr.bluecxt.core.source.ConfigurableSource
 import fr.bluecxt.core.tmdb.fetchTmdbMetadata
 import fr.bluecxt.core.utils.runCatchingCancellable
 import keiyoushi.utils.get
 import keiyoushi.utils.parseAs
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 class WaveAnime : ConfigurableSource() {
 
@@ -37,7 +39,7 @@ class WaveAnime : ConfigurableSource() {
         val id: String,
         val title: String,
         val format: String? = null,
-        val release_year: Int? = null,
+        @SerialName("release_year") val releaseYear: Int? = null,
     )
 
     @Serializable
@@ -46,9 +48,9 @@ class WaveAnime : ConfigurableSource() {
     @Serializable
     data class WaveSerieInfo(
         val id: String,
-        val title_jpn: String? = null,
-        val title_eng: String? = null,
-        val title_fra: String? = null,
+        @SerialName("title_jpn") val titleJpn: String? = null,
+        @SerialName("title_eng") val titleEng: String? = null,
+        @SerialName("title_fra") val titleFra: String? = null,
         val format: String? = null,
     )
 
@@ -57,8 +59,9 @@ class WaveAnime : ConfigurableSource() {
         val id: String,
         val title: String? = null,
         val number: Int,
-        val season_number: Int = 1,
-        val has_thumbnail: Int = 0,
+        @SerialName("season_number") val seasonNumber: Int = 1,
+        // L'API renvoie tantôt un entier, tantôt un booléen : on reste tolérant.
+        @SerialName("has_thumbnail") val hasThumbnail: JsonElement? = null,
     )
 
     @Serializable
@@ -81,7 +84,7 @@ class WaveAnime : ConfigurableSource() {
 
     @Serializable
     data class WaveEpisodeTrack(
-        val episode_id: String,
+        @SerialName("episode_id") val episodeId: String,
         val type: String,
         val language: String,
         val flags: Int = 0,
@@ -133,9 +136,9 @@ class WaveAnime : ConfigurableSource() {
         val id = anime.url.trim('/').substringAfterLast("/")
         val details = client.get("$baseUrl/api/series/$id", headers).parseAs<WaveSerieDetails>(json)
 
-        val mainTitle = details.serie.title_fra
-            ?: details.serie.title_jpn
-            ?: details.serie.title_eng
+        val mainTitle = details.serie.titleFra
+            ?: details.serie.titleJpn
+            ?: details.serie.titleEng
             ?: anime.title
 
         anime.title = mainTitle
@@ -174,14 +177,14 @@ class WaveAnime : ConfigurableSource() {
         val multipleSeasons = details.seasons.size > 1
 
         details.episodes.forEach { ep ->
-            val sPrefix = if (multipleSeasons) "[S${ep.season_number}] " else ""
+            val sPrefix = if (multipleSeasons) "[S${ep.seasonNumber}] " else ""
             val titlePart = if (!ep.title.isNullOrBlank()) " - ${ep.title}" else ""
             episodes.add(
                 SEpisode.create().apply {
                     url = ep.id
                     name = "${sPrefix}Épisode ${ep.number}$titlePart"
                     episode_number = ep.number.toFloat()
-                    scanlator = "Saison ${ep.season_number}"
+                    scanlator = "Saison ${ep.seasonNumber}"
                 },
             )
         }
@@ -203,7 +206,12 @@ class WaveAnime : ConfigurableSource() {
         val masterUrl = "$baseUrl/playback/$episodeId/manifest.mpd"
 
         val tracks = fetchSubtitles(episodeId)
-        val rawSources = waveplayerExtractor.videosFromUrl(masterUrl, "$baseUrl/watch/$episodeId", tracks)
+        val rawSources = waveplayerExtractor.videosFromUrl(
+            masterUrl = masterUrl,
+            refererUrl = "$baseUrl/watch/$episodeId",
+            subtitleTracks = tracks,
+            onQualityError = { message -> sendWebhook(masterUrl, message) },
+        )
 
         return rawSources.map { source ->
             source.buildFromSource(lang = null, name = "(DASH) WavePlayer")
@@ -215,7 +223,7 @@ class WaveAnime : ConfigurableSource() {
 
         data.tracks.filter { it.type == "subtitle" }.map { track ->
             val flagSuffix = if (track.flags == 1) "forced" else "full"
-            val trackUrl = "$baseUrl/playback/subtitles/${track.episode_id}-${track.language}-$flagSuffix.ass"
+            val trackUrl = "$baseUrl/playback/subtitles/${track.episodeId}-${track.language}-$flagSuffix.ass"
             val label = if (track.language == "fra") "Français (${if (track.flags == 1) "Forcés" else "Complets"})" else track.language
             Track(trackUrl, label)
         }

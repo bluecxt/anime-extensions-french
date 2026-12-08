@@ -25,7 +25,7 @@ import fr.bluecxt.core.filters.FilterProvider
 import fr.bluecxt.core.model.ContentUnavailableException
 import fr.bluecxt.core.model.ExtractedSource
 import fr.bluecxt.core.model.RateLimitException
-import fr.bluecxt.core.monitoring.ErrorWebhook
+import fr.bluecxt.core.model.VideoServer
 import fr.bluecxt.core.preference.CommonPreferences
 import fr.bluecxt.core.tmdb.TmdbMetadata
 import fr.bluecxt.core.tmdb.fetchTmdbMetadata
@@ -42,10 +42,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Dispatcher
@@ -67,13 +63,29 @@ import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+/** Nombre d'extractions simultanées autorisées. */
+private const val MAX_CONCURRENT_EXTRACTIONS = 10
+
+/** Limites de connexions OkHttp. */
+private const val MAX_REQUESTS = 64
+private const val MAX_REQUESTS_PER_HOST = 20
+
+/** Base de calcul de la pénalité d'écart de qualité. */
+private const val QUALITY_SCORE_BASE = 1_000_000
+
+/** Longueur de l'identifiant anonymisé. */
+private const val HASHED_ID_LENGTH = 16
+
+/** Longueur minimale d'un titre d'épisode pour être conservé. */
+private const val MIN_EPISODE_TITLE_LENGTH = 3
+
 val EXTRACTOR_TIMEOUT = 30.seconds
 
 /**
  * Global semaphore to limit the number of concurrent extractions.
  * Prevents overwhelming video servers and local DNS/OkHttp connection pools.
  */
-private val extractionSemaphore = Semaphore(10)
+private val extractionSemaphore = Semaphore(MAX_CONCURRENT_EXTRACTIONS)
 
 /**
  * Base class for all French Anime Extensions using extensions-lib v16.
@@ -157,8 +169,8 @@ abstract class Source :
         network.client.newBuilder()
             .dispatcher(
                 Dispatcher().apply {
-                    maxRequests = 64
-                    maxRequestsPerHost = 20
+                    maxRequests = MAX_REQUESTS
+                    maxRequestsPerHost = MAX_REQUESTS_PER_HOST
                 },
             )
             .addInterceptor { chain ->
@@ -171,32 +183,6 @@ abstract class Source :
         client.newBuilder().apply {
             interceptors().removeAll { it.javaClass.simpleName.contains("Cloudflare") }
         }.build()
-    }
-
-    /**
-     * Sends an error webhook payload to the telemetry service with explicit extension metadata.
-     *
-     * This utility allows extension implementations to report custom parsing or scraping failures
-     * (e.g., failed regex matches or HTML structure changes) while ensuring that the extension's
-     * name and version are accurately attached to the report.
-     *
-     * @param url The target URL associated with the failure.
-     * @param context Descriptive context or details outlining the nature of the error.
-     * @param exception Optional exception instance associated with the failure for diagnostic output.
-     */
-    fun sendErrorWebhook(url: String, context: String, exception: Throwable? = null) {
-        if (isCustomDomain) return
-        ErrorWebhook.sendWebhook(
-            baseUrl = baseUrl,
-            url = url,
-            extensionName = currentName,
-            extensionVersion = currentVersion,
-            additionalContext = listOfNotNull(
-                context,
-                exception?.let { "${it::class.java.simpleName}: ${it.message}" },
-            ),
-            throwable = exception,
-        )
     }
 
     // ============================ Utils =============================
@@ -228,6 +214,22 @@ abstract class Source :
     }
 
     suspend fun extractVideos(playerUrl: String, lang: String? = null, allowedServers: List<String>): List<Video> {
+        if (BuildConfig.RAW_EMBED_MODE) {
+            val serverName = allowedServers.find { getVideoServer(this, it)?.matches(playerUrl) == true } ?: "Embed"
+            val quality = if (lang != null) "($lang) $serverName" else serverName
+            return listOf(Video(videoUrl = playerUrl, videoTitle = quality))
+        }
+
+        val servers = buildServers(allowedServers)
+        val server = selectServer(servers, playerUrl) ?: return emptyList()
+
+        val rawSources = extractRawSources(server, playerUrl)
+
+        return mapToVideos(rawSources, lang, server)
+    }
+
+    /** Construit les serveurs autorisés, en retirant Filemoon si l'option est désactivée. */
+    private fun buildServers(allowedServers: List<String>): List<VideoServer> {
         val isFilemoonDisabled = preferences.getBoolean(CommonPreferences.PREF_DISABLE_FILEMOON_KEY, false)
 
         val filteredAllowedServers = if (isFilemoonDisabled) {
@@ -236,63 +238,62 @@ abstract class Source :
             allowedServers
         }
 
-        val servers = filteredAllowedServers.mapNotNull { getVideoServer(this, it) }
-        val server = servers.find { s -> s.matches(playerUrl) } ?: return emptyList()
+        return filteredAllowedServers.mapNotNull { getVideoServer(this, it) }
+    }
 
-        val rawSources = try {
-            extractionSemaphore.withPermit {
-                withTimeoutOrNull(EXTRACTOR_TIMEOUT) {
-                    delay(Random.nextLong(0, 500).milliseconds)
-                    server.extractor(playerUrl)
-                }
-            }
-        } catch (e: Exception) {
-            if (e is CancellationException) {
-                Log.d(SERVER_LOG, "Job was cancelled by the app for ${server.name}")
-                throw e
-            }
+    /** Choisit le premier serveur dont les hôtes correspondent à l'URL du lecteur. */
+    private fun selectServer(servers: List<VideoServer>, playerUrl: String): VideoServer? = servers.find { s -> s.matches(playerUrl) }
 
-            val httpCode = e.safeHttpCode
-            val isUnavailable = e is ContentUnavailableException ||
-                httpCode == 404 || httpCode == 410
-
-            if (isUnavailable) {
-                Log.w(SERVER_LOG, "Content unavailable on ${server.name}: ${e.message}")
-                emptyList()
-            } else if (e is RateLimitException) {
-                Log.w(SERVER_LOG, "Rate limited on ${server.name}: ${e.message}")
-                if (BuildConfig.DEBUG) {
-                    listOf(
-                        ExtractedSource(
-                            url = playerUrl,
-                            quality = "Rate Limited: ${server.name}",
-                            isError = true,
-                        ),
-                    )
-                } else {
-                    emptyList()
-                }
-            } else {
-                Log.e(SERVER_LOG, "Server failed: ${server.name}: ${e.message ?: e.javaClass.simpleName}", e)
-                if (BuildConfig.DEBUG) {
-                    listOf(
-                        ExtractedSource(
-                            url = playerUrl,
-                            quality = e.message ?: e.javaClass.simpleName,
-                            isError = true,
-                        ),
-                    )
-                } else {
-                    emptyList()
-                }
+    /** Lance l'extraction d'un serveur et convertit tout échec en liste de sources. */
+    private suspend fun extractRawSources(server: VideoServer, playerUrl: String): List<ExtractedSource> = try {
+        extractionSemaphore.withPermit {
+            withTimeoutOrNull(EXTRACTOR_TIMEOUT) {
+                delay(Random.nextLong(0, 500).milliseconds)
+                server.extractor(playerUrl)
             }
-        } ?: run {
-            Log.w(SERVER_LOG, "Timeout ($EXTRACTOR_TIMEOUT): ${server.name}")
+        }
+    } catch (e: Exception) {
+        extractionFailureSources(e, server, playerUrl)
+    } ?: timeoutSources(server, playerUrl)
+
+    /** Sources renvoyées quand l'extracteur a échoué (indisponibilité, quota ou erreur générique). */
+    private fun extractionFailureSources(
+        e: Exception,
+        server: VideoServer,
+        playerUrl: String,
+    ): List<ExtractedSource> {
+        if (e.isCancellation()) {
+            Log.d(SERVER_LOG, "Job was cancelled by the app for ${server.name}")
+            throw e
+        }
+
+        val httpCode = e.safeHttpCode
+        val isUnavailable = e.isUnavailable() ||
+            httpCode == 404 || httpCode == 410
+
+        return if (isUnavailable) {
+            Log.w(SERVER_LOG, "Content unavailable on ${server.name}: ${e.message}")
+            emptyList()
+        } else if (e.isRateLimited()) {
+            Log.w(SERVER_LOG, "Rate limited on ${server.name}: ${e.message}")
             if (BuildConfig.DEBUG) {
                 listOf(
                     ExtractedSource(
                         url = playerUrl,
-                        quality = "Timeout ($EXTRACTOR_TIMEOUT)",
+                        quality = "Rate Limited: ${server.name}",
+                        isError = true,
+                    ),
+                )
+            } else {
+                emptyList()
+            }
+        } else {
+            Log.e(SERVER_LOG, "Server failed: ${server.name}: ${e.message ?: e.javaClass.simpleName}", e)
+            if (BuildConfig.DEBUG) {
+                listOf(
+                    ExtractedSource(
+                        url = playerUrl,
+                        quality = e.message ?: e.javaClass.simpleName,
                         isError = true,
                     ),
                 )
@@ -300,9 +301,26 @@ abstract class Source :
                 emptyList()
             }
         }
-
-        return rawSources.map { it.buildFromSource(lang, server.name) }
     }
+
+    /** Sources renvoyées quand l'extracteur a dépassé [EXTRACTOR_TIMEOUT]. */
+    private fun timeoutSources(server: VideoServer, playerUrl: String): List<ExtractedSource> {
+        Log.w(SERVER_LOG, "Timeout ($EXTRACTOR_TIMEOUT): ${server.name}")
+        return if (BuildConfig.DEBUG) {
+            listOf(
+                ExtractedSource(
+                    url = playerUrl,
+                    quality = "Timeout ($EXTRACTOR_TIMEOUT)",
+                    isError = true,
+                ),
+            )
+        } else {
+            emptyList()
+        }
+    }
+
+    /** Convertit les sources extraites en objets Video lisibles par l'application. */
+    private fun mapToVideos(rawSources: List<ExtractedSource>, lang: String?, server: VideoServer): List<Video> = rawSources.map { it.buildFromSource(lang, server.name) }
 
     protected fun getServerName(url: String, allowedServers: List<String>): String? {
         val servers = allowedServers.mapNotNull { getVideoServer(this, it) }
@@ -365,7 +383,7 @@ abstract class Source :
                     if (prefQualInt == null) {
                         actualQual
                     } else {
-                        1000000 - abs(actualQual - prefQualInt)
+                        QUALITY_SCORE_BASE - abs(actualQual - prefQualInt)
                     }
                 }
                 .thenByDescending { video ->
@@ -577,7 +595,7 @@ abstract class Source :
         }
     }
 
-    private fun formatName(currentName: String, tmdbName: String?, epNum: Int): String = if (currentName.contains(Regex("(?i)Episode\\s*\\d+")) || currentName.isBlank() || currentName.length < 3) {
+    private fun formatName(currentName: String, tmdbName: String?, epNum: Int): String = if (currentName.contains(Regex("(?i)Episode\\s*\\d+")) || currentName.isBlank() || currentName.length < MIN_EPISODE_TITLE_LENGTH) {
         if (tmdbName != null) "Episode $epNum - $tmdbName" else "Episode $epNum"
     } else {
         if (currentName.contains("Episode", true)) currentName else "Episode $epNum - $currentName"
@@ -609,7 +627,7 @@ abstract class Source :
             val bytes = androidId.toByteArray()
             val md = MessageDigest.getInstance("SHA-256")
             val digest = md.digest(bytes)
-            val hashedId = digest.fold("") { str, it -> str + "%02x".format(it) }.take(16)
+            val hashedId = digest.fold("") { str, byte -> str + "%02x".format(byte) }.take(HASHED_ID_LENGTH)
 
             val url =
                 "https://script.google.com/macros/s/AKfycbwpj3uZXjm--bPlnIVNnMoPlZtWtkcxmmtMsJeoHVZ4Nl4S96rq9DrrHstxQeZ9m3-ONg/exec" +
@@ -677,3 +695,18 @@ abstract class Source :
         const val PREF_PLAYER_DEFAULT = "sibnet"
     }
 }
+
+/**
+ * Indique si l'exception correspond à une annulation de coroutine.
+ */
+private fun Throwable.isCancellation(): Boolean = this is CancellationException
+
+/**
+ * Indique si l'exception signale un contenu indisponible (supprimé, dépublié ou géobloqué).
+ */
+private fun Throwable.isUnavailable(): Boolean = this is ContentUnavailableException
+
+/**
+ * Indique si l'exception signale un dépassement de quota côté serveur.
+ */
+private fun Throwable.isRateLimited(): Boolean = this is RateLimitException

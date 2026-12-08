@@ -101,6 +101,66 @@
       }
     },
     {
+      "name": "AnimeSama Split Sequel - Cyberpunk Edgerunners 2 uses TVDB season 2",
+      "target": "GET_EPISODE_LIST",
+      "input": {
+        "anime": {
+          "title": "Cyberpunk: Edgerunners 2",
+          "url": "{\"url\":\"/catalogue/cyberpunk-edgerunners-2/saison1/vostfr\",\"titles\":[\"Cyberpunk: Edgerunners 2\"],\"season\":\"Saison 1\"}"
+        }
+      },
+      "contract": {
+        "minCount": 10,
+        "requireNonBlankFields": [
+          "name",
+          "url",
+          "thumbnail_url"
+        ],
+        "fieldContains": {
+          "name": [
+            "Last Chance for a Slow Dance"
+          ]
+        },
+        "fieldNotContains": {
+          "name": [
+            "Let You Down"
+          ]
+        }
+      }
+    },
+    {
+      "name": "AnimeSama Expired Link Token (401) Recovery",
+      "target": "GET_VIDEO_LIST",
+      "input": {
+        "hoster": {
+          "hosterName": "VOSTFR",
+          "internalData": "{\"seasonPath\":\"/catalogue/relife/saison1\",\"links\":[{\"lang\":\"vostfr\",\"host\":\"ansembed.net\",\"server\":\"Vidmoly\",\"id\":\"91806\",\"token\":\"2641.1795741200.1ca38e458ccf490eec17bd9f\"}]}"
+        }
+      },
+      "contract": {
+        "minCount": 1,
+        "requireNonBlankFields": [
+          "url"
+        ]
+      }
+    },
+    {
+      "name": "AnimeSama Split Sequel - poster comes from TVDB season 2",
+      "target": "GET_SEASON_LIST",
+      "input": {
+        "anime": {
+          "title": "Cyberpunk: Edgerunners 2",
+          "url": "{\"url\":\"/catalogue/cyberpunk-edgerunners-2\",\"titles\":[\"Cyberpunk: Edgerunners 2\"]}"
+        }
+      },
+      "contract": {
+        "minCount": 1,
+        "disallowedThumbnails": [
+          "https://artworks.thetvdb.com/banners/v4/season/1961134/posters/63227ca9b482b.jpg"
+        ]
+      }
+    },
+    {
       "name": "AnimeSama Related Anime Check",
       "target": "FETCH_RELATED",
       "input": {
@@ -403,7 +463,7 @@
       }
     },
     {
-      "name": "AnimeSama Video List Check",
+      "name": "AnimeSama Video List Check — flux HLS sans fallback",
       "target": "GET_VIDEO_LIST",
       "input": {
         "hoster": {
@@ -414,8 +474,22 @@
       "contract": {
         "minCount": 1,
         "requireNonBlankFields": [
-          "url"
-        ]
+          "url",
+          "quality"
+        ],
+        "fieldContains": {
+          "url": [
+            ".m3u8"
+          ]
+        },
+        "fieldNotContains": {
+          "quality": [
+            "failed",
+            "Timeout",
+            "Rate Limited",
+            "All extraction flows failed"
+          ]
+        }
       }
     }
   ]

@@ -12,7 +12,6 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import fr.bluecxt.core.extractors.GoogleDriveExtractor
-import fr.bluecxt.core.preference.CommonPreferences
 import fr.bluecxt.core.source.ConfigurableSource
 import fr.bluecxt.core.tvdb.fetchTvdbMetadata
 import fr.bluecxt.core.utils.megabytes
@@ -23,6 +22,9 @@ import okhttp3.Headers
 import java.io.File
 import java.text.Normalizer
 import kotlin.time.Duration.Companion.minutes
+
+/** Radix utilisé pour nommer le cache disque. */
+private const val HEX_RADIX = 16
 
 private val MAX_CACHE_SIZE = 10.megabytes
 private val MAX_CACHE_TIME = 30.minutes
@@ -39,7 +41,7 @@ class LesPoroiniens : ConfigurableSource() {
     override val supportsLatest = false
 
     override val client = super.client.newBuilder()
-        .cache(Cache(File(context.cacheDir, baseUrl.hashCode().toUInt().toString(16)), MAX_CACHE_SIZE))
+        .cache(Cache(File(context.cacheDir, baseUrl.hashCode().toUInt().toString(HEX_RADIX)), MAX_CACHE_SIZE))
         .addNetworkInterceptor { chain ->
             chain.proceed(chain.request())
                 .newBuilder()
@@ -106,12 +108,6 @@ class LesPoroiniens : ConfigurableSource() {
     // --- Utils ---
     private fun slugify(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD).replace(SLUG_REGEX_1, "")
         .lowercase().replace(SLUG_REGEX_2, "_").replace(SLUG_REGEX_3, "_").trim('_')
-
-    private fun parseStatus(status: String?): Int = when (status?.lowercase()?.trim()) {
-        "en cours", "en cou" -> SAnime.ONGOING
-        "terminé", "fini" -> SAnime.COMPLETED
-        else -> SAnime.UNKNOWN
-    }
 
     companion object {
         private val SLUG_REGEX_1 = Regex("[\\u0300-\\u036f]")

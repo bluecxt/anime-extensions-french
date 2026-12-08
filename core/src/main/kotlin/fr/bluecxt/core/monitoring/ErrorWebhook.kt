@@ -3,6 +3,7 @@
 package fr.bluecxt.core.monitoring
 
 import fr.bluecxt.core.network.INTERCEPTOR_VERSION
+import fr.bluecxt.core.source.Source
 import fr.bluecxt.core.utils.JSOUP_EXTENSIONS_VERSION
 import keiyoushi.core.BuildConfig
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,14 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+
+/** Capacité et facteur de charge du cache de déduplication. */
+private const val SENT_CACHE_MAX_ENTRIES = 64
+private const val CACHE_LOAD_FACTOR = 0.75f
+
+/** Constantes FNV-1a 32 bits du hachage de déduplication. */
+private const val FNV_OFFSET_BASIS = -2128831035
+private const val FNV_PRIME = 16777619
 
 private const val WEBHOOK_URL = BuildConfig.WEBHOOK_URL
 private const val WEBHOOK_SECRET = BuildConfig.WEBHOOK_SECRET
@@ -49,7 +58,7 @@ object ErrorWebhook {
     private val mediaType = "application/json; charset=utf-8".toMediaType()
 
     // LRU cache bounded at MAX_CACHE_SIZE; webhookMutex provides exclusive access
-    private val sentWebhooksCache = object : LinkedHashMap<Int, Long>(64, 0.75f, true) {
+    private val sentWebhooksCache = object : LinkedHashMap<Int, Long>(SENT_CACHE_MAX_ENTRIES, CACHE_LOAD_FACTOR, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Long>): Boolean = size > MAX_CACHE_SIZE
     }
     private val webhookMutex = Mutex()
@@ -83,9 +92,9 @@ object ErrorWebhook {
      * Ultra-fast 32-bit FNV-1a non-cryptographic hash for zero-allocation payload deduplication.
      */
     private fun fastHash(data: String): Int {
-        var hash = -2128831035
+        var hash = FNV_OFFSET_BASIS
         for (char in data) {
-            hash = (hash xor char.code) * 16777619
+            hash = (hash xor char.code) * FNV_PRIME
         }
         return hash
     }
@@ -101,6 +110,8 @@ object ErrorWebhook {
     private val IGNORED_CALLER_PREFIXES = listOf(
         "fr.bluecxt.core.monitoring",
         "fr.bluecxt.core.network",
+        "fr.bluecxt.core.source.Source",
+        "fr.bluecxt.core.source.ConfigurableSource",
         "okhttp3.",
         "okio.",
         "kotlin.",
@@ -121,28 +132,86 @@ object ErrorWebhook {
             ?: Thread.currentThread().stackTrace
 
         for (element in trace) {
-            val className = element.className
-            if (IGNORED_CALLER_PREFIXES.none { className.startsWith(it) }) {
-                val simpleClass = className.substringAfterLast('.')
-                var resolvedClass = simpleClass
-                var resolvedMethod = element.methodName
-
-                if (simpleClass.contains('$')) {
-                    val parts = simpleClass.split('$')
-                    resolvedClass = parts[0]
-                    if (resolvedMethod == "invokeSuspend" || resolvedMethod == "invoke") {
-                        val candidate = parts.drop(1).firstOrNull { it.isNotEmpty() && !it.all(Char::isDigit) }
-                        if (candidate != null) {
-                            resolvedMethod = candidate
-                        }
-                    }
-                }
-
-                val lineSuffix = if (element.lineNumber > 0) ":${element.lineNumber}" else ""
-                return "$resolvedClass.$resolvedMethod$lineSuffix"
-            }
+            val resolved = resolveCallerElement(element)
+            if (resolved != null) return resolved
         }
         return "N/A"
+    }
+
+    /**
+     * Resolves a single stack frame into `Class.method(:line)`, or `null` when the
+     * frame belongs to an ignored infrastructure package.
+     */
+    private fun resolveCallerElement(element: StackTraceElement): String? {
+        val className = element.className
+        if (IGNORED_CALLER_PREFIXES.any { className.startsWith(it) }) return null
+
+        val simpleClass = className.substringAfterLast('.')
+        var resolvedClass = simpleClass
+        var resolvedMethod = element.methodName
+
+        if (simpleClass.contains('$')) {
+            val parts = simpleClass.split('$')
+            resolvedClass = parts[0]
+            if (resolvedMethod == "invokeSuspend" || resolvedMethod == "invoke") {
+                val candidate = parts.drop(1).firstOrNull { it.isNotEmpty() && !it.all(Char::isDigit) }
+                if (candidate != null) {
+                    resolvedMethod = candidate
+                }
+            }
+        }
+
+        val lineSuffix = if (element.lineNumber > 0) ":${element.lineNumber}" else ""
+        return "$resolvedClass.$resolvedMethod$lineSuffix"
+    }
+
+    /**
+     * Méthode principale pour les extensions (Source).
+     * Récupère automatiquement les métadonnées de la source (baseUrl, nom, version, domaine custom)
+     * ainsi que la méthode appelante via la stacktrace.
+     */
+    fun Source.sendWebhook(
+        url: String,
+        context: String,
+        exception: Throwable? = null,
+        caller: String? = null,
+    ) {
+        if (isCustomDomain) return
+        sendWebhook(
+            baseUrl = baseUrl,
+            url = url,
+            context = context,
+            exception = exception,
+            extensionName = currentName,
+            extensionVersion = currentVersion,
+            caller = caller ?: findCallerMethod(exception),
+        )
+    }
+
+    /**
+     * Surcharge acceptant une liste de contextes pour une Source.
+     */
+    fun Source.sendWebhook(
+        url: String,
+        additionalContext: List<String>,
+        throwable: Throwable? = null,
+        caller: String? = null,
+    ) {
+        if (isCustomDomain) return
+        val details = if (throwable != null) {
+            additionalContext + "${throwable::class.java.simpleName}: ${throwable.message}"
+        } else {
+            additionalContext
+        }
+        sendWebhook(
+            baseUrl = baseUrl,
+            url = url,
+            additionalContext = details,
+            extensionName = currentName,
+            extensionVersion = currentVersion,
+            caller = caller ?: findCallerMethod(throwable),
+            throwable = throwable,
+        )
     }
 
     /**
@@ -239,7 +308,7 @@ object ErrorWebhook {
                     .build()
 
                 client.newCall(request).enqueue(object : okhttp3.Callback {
-                    override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {}
+                    override fun onFailure(call: okhttp3.Call, e: java.io.IOException) = Unit
                     override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) = response.close()
                 })
             } catch (_: Exception) {

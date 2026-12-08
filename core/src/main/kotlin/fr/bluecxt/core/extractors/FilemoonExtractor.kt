@@ -3,7 +3,10 @@
 package fr.bluecxt.core.extractors
 
 import android.util.Base64
+import android.util.Log
+import fr.bluecxt.core.FILEMOON_LOG
 import fr.bluecxt.core.model.ExtractedSource
+import fr.bluecxt.core.model.ExtractionException
 import fr.bluecxt.core.utils.awaitSuccessOrUnavailable
 import fr.bluecxt.core.utils.video.PlaylistUtils
 import kotlinx.serialization.SerialName
@@ -30,7 +33,44 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.random.Random
 
+/**
+ * Fabrique centralisée des échecs d'extraction, pour limiter le nombre de `throw` par fonction.
+ */
+private fun extractionFailure(message: String): Nothing = throw ExtractionException(message)
+
+/**
+ * Variante conservant la cause d'origine de l'échec.
+ */
+private fun extractionFailure(message: String, cause: Throwable): Nothing = throw ExtractionException(message, cause)
+
 // based on https://github.com/skoruppa/docchi-players/blob/main/filemoon.py
+
+/** Taille du tag d'authentification GCM, en bits. */
+private const val AES_GCM_TAG_BITS = 128
+
+/** Taille d'un quantum Base64 (les entrées incomplètes sont complétées avec '='). */
+private const val BASE64_QUANTUM = 4
+
+/** Taille des coordonnées d'une clé EC P-256, en octets. */
+private const val EC_COORDINATE_BYTES = 32
+
+/** Taille des empreintes encodées en base64url (canvas, audio, WebGL, fontes, codecs). */
+private const val FINGERPRINT_HASH_BYTES = 32
+
+/** Taille des identifiants aléatoires du fingerprint legacy. */
+private const val FINGERPRINT_ID_BYTES = 16
+
+/** Nombre de millisecondes par seconde. */
+private const val MILLIS_PER_SECOND = 1000L
+
+/** Borne basse du score de confiance du fingerprint legacy. */
+private const val FINGERPRINT_CONFIDENCE_MIN = 0.6
+
+/** Borne haute du score de confiance du fingerprint legacy. */
+private const val FINGERPRINT_CONFIDENCE_MAX = 0.9
+
+/** Durée de validité du jeton de fingerprint legacy, en secondes. */
+private const val FINGERPRINT_TOKEN_TTL_SECONDS = 600
 
 class FilemoonExtractor(private val client: OkHttpClient) {
 
@@ -62,7 +102,7 @@ class FilemoonExtractor(private val client: OkHttpClient) {
         }
 
         val mediaId = Regex("/(?:e|eyi|d|download|j\\d+)/([0-9a-zA-Z]+)").find(resolvedUrl.toString())?.groupValues?.get(1)
-            ?: throw Exception("Filemoon: Could not extract media ID from $resolvedUrl")
+            ?: extractionFailure("Filemoon: Could not extract media ID from $resolvedUrl")
 
         val apiHeaders = initialHeaders.newBuilder()
             .set("Referer", url)
@@ -70,42 +110,14 @@ class FilemoonExtractor(private val client: OkHttpClient) {
             .build()
 
         // 2. Try flows
-        var playbackData: PlaybackResponse? = null
-
-        // Try Legacy Flow first
-        try {
-            playbackData = doLegacyFlow(host, mediaId, apiHeaders)
-        } catch (_: Exception) {
-            // Log.d("Filemoon", "Legacy Flow failed: ${e.message}")
-        }
-
-        if (playbackData == null || (playbackData.sources.isNullOrEmpty() && playbackData.playback == null)) {
-            try {
-                playbackData = doChallengeFlow(host, mediaId, apiHeaders, resolvedUrl.toString())
-            } catch (e: Exception) {
-                throw Exception("Filemoon: All extraction flows failed: ${e.message}", e)
-            }
-        }
+        val playbackData = fetchPlaybackData(host, mediaId, apiHeaders, resolvedUrl.toString())
 
         // 3. Extract sources
-        val sources = mutableListOf<Source>()
-        playbackData.sources?.let { sources.addAll(it) }
+        val sources = collectSources(playbackData)
 
-        playbackData.playback?.let {
-            try {
-                val decrypted = decryptPlayback(it)
-                val decryptedJson = json.decodeFromString<PlaybackResponse>(decrypted)
-                decryptedJson.sources?.let { sources.addAll(it) }
-            } catch (e: Exception) {
-                // Ignore decryption errors for individual playback parts if we have others
-            }
-        }
+        if (sources.isEmpty()) extractionFailure("Filemoon: No sources found in playback data")
 
-        if (sources.isEmpty()) throw Exception("Filemoon: No sources found in playback data")
-
-        val streamUrl = sources.first().url.let {
-            if (it.startsWith("/")) "https://$host$it" else it
-        }
+        val streamUrl = resolveStreamUrl(sources.first().url, host)
 
         val finalHeaders = apiHeaders.newBuilder()
             .set("User-Agent", userAgent)
@@ -119,6 +131,55 @@ class FilemoonExtractor(private val client: OkHttpClient) {
             videoHeaders = finalHeaders,
         )
     }
+
+    /**
+     * Tente d'abord le flux legacy, puis le flux challenge si le premier n'a rien rendu.
+     */
+    private suspend fun fetchPlaybackData(host: String, mediaId: String, apiHeaders: Headers, resolvedUrl: String): PlaybackResponse {
+        // Try Legacy Flow first
+        val legacyData = try {
+            doLegacyFlow(host, mediaId, apiHeaders)
+        } catch (_: Exception) {
+            // Log.d("Filemoon", "Legacy Flow failed: ${e.message}")
+            null
+        }
+
+        if (legacyData != null && !(legacyData.sources.isNullOrEmpty() && legacyData.playback == null)) {
+            return legacyData
+        }
+
+        return try {
+            doChallengeFlow(host, mediaId, apiHeaders, resolvedUrl)
+        } catch (e: Exception) {
+            extractionFailure("Filemoon: All extraction flows failed: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Concatène les sources directes et celles découvertes dans le playback chiffré.
+     */
+    private fun collectSources(playbackData: PlaybackResponse): List<Source> {
+        val sources = mutableListOf<Source>()
+        playbackData.sources?.let { sources.addAll(it) }
+
+        playbackData.playback?.let {
+            try {
+                val decrypted = decryptPlayback(it)
+                val decryptedJson = json.decodeFromString<PlaybackResponse>(decrypted)
+                decryptedJson.sources?.let { sources.addAll(it) }
+            } catch (e: Exception) {
+                // Les erreurs de déchiffrement d'un playback isolé sont ignorées si d'autres sources existent.
+                Log.w(FILEMOON_LOG, "Échec du déchiffrement d'un playback, sources ignorées", e)
+            }
+        }
+
+        return sources
+    }
+
+    /**
+     * Résout une URL de source relative par rapport au host retenu.
+     */
+    private fun resolveStreamUrl(sourceUrl: String, host: String): String = if (sourceUrl.startsWith("/")) "https://$host$sourceUrl" else sourceUrl
 
     private suspend fun doLegacyFlow(host: String, mediaId: String, headers: Headers): PlaybackResponse {
         val apiUrl = "https://$host/api/videos/$mediaId/playback"
@@ -148,11 +209,11 @@ class FilemoonExtractor(private val client: OkHttpClient) {
             .build()
 
         return try {
-            executeChallengeFlow(base, mediaId, apiHeaders, refererHost, embedUrl, userAgent, cachedFingerprint ?: createNewFingerprint(base, apiHeaders, userAgent))
+            executeChallengeFlow(base, mediaId, apiHeaders, refererHost, embedUrl, cachedFingerprint ?: createNewFingerprint(base, apiHeaders, userAgent))
         } catch (_: Exception) {
             // Invalidate cache and retry with fresh attestation
             cachedFingerprint = null
-            executeChallengeFlow(base, mediaId, apiHeaders, refererHost, embedUrl, userAgent, createNewFingerprint(base, apiHeaders, userAgent))
+            executeChallengeFlow(base, mediaId, apiHeaders, refererHost, embedUrl, createNewFingerprint(base, apiHeaders, userAgent))
         }
     }
 
@@ -193,7 +254,6 @@ class FilemoonExtractor(private val client: OkHttpClient) {
         apiHeaders: Headers,
         refererHost: String,
         embedUrl: String,
-        userAgent: String,
         fp: Fingerprint,
     ): PlaybackResponse {
         val captchaUrl = "$base/api/videos/$mediaId/embed/captcha"
@@ -221,7 +281,7 @@ class FilemoonExtractor(private val client: OkHttpClient) {
         ).awaitSuccessOrUnavailable(verifyUrl).parseAs<VerifyResponse>()
 
         if (verifyResponse.status != "ok" || verifyResponse.token == null) {
-            throw Exception("PoW verification failed: ${verifyResponse.status}")
+            extractionFailure("PoW verification failed: ${verifyResponse.status}")
         }
 
         val playbackUrl = "$base/api/videos/$mediaId/embed/playback"
@@ -240,7 +300,7 @@ class FilemoonExtractor(private val client: OkHttpClient) {
         val payload = ft(playback.payload)
 
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        val spec = GCMParameterSpec(128, iv)
+        val spec = GCMParameterSpec(AES_GCM_TAG_BITS, iv)
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), spec)
 
         return String(cipher.doFinal(payload), Charsets.ISO_8859_1)
@@ -257,7 +317,7 @@ class FilemoonExtractor(private val client: OkHttpClient) {
 
     private fun ft(e: String): ByteArray {
         var t = e.replace("-", "+").replace("_", "/")
-        val r = if (t.length % 4 == 0) 0 else 4 - t.length % 4
+        val r = if (t.length % BASE64_QUANTUM == 0) 0 else BASE64_QUANTUM - t.length % BASE64_QUANTUM
         t += "=".repeat(r)
         return Base64.decode(t, Base64.DEFAULT)
     }
@@ -268,8 +328,8 @@ class FilemoonExtractor(private val client: OkHttpClient) {
         val kp = kpg.generateKeyPair()
         val publicKey = kp.public as ECPublicKey
 
-        val x = publicKey.w.affineX.toByteArray().normalize(32)
-        val y = publicKey.w.affineY.toByteArray().normalize(32)
+        val x = publicKey.w.affineX.toByteArray().normalize(EC_COORDINATE_BYTES)
+        val y = publicKey.w.affineY.toByteArray().normalize(EC_COORDINATE_BYTES)
 
         val jwk = Jwk(
             x = Base64.encodeToString(x, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING),
@@ -286,6 +346,30 @@ class FilemoonExtractor(private val client: OkHttpClient) {
         return Base64.encodeToString(signatureBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
     }
 
+    /** Rotation circulaire à gauche sur 32 bits, masquée sur 32 bits. */
+    @Suppress("MagicNumber")
+    private fun rl(value: Long, shift: Int, mask32: Long): Long = ((value shl shift) or (value ushr (32 - shift))) and mask32
+
+    /**
+     * Un tour de mélange du PoW : les huit opérations sont appliquées dans l'ordre imposé à l'état
+     * (s0, s1, s2, s3) porté par [state]. Le tableau est muté puis renvoyé tel quel.
+     */
+    @Suppress("MagicNumber")
+    private fun mixingRound(state: LongArray, mask32: Long): LongArray {
+        state[0] = (state[0] + state[1]) and mask32
+        state[3] = rl(state[3] xor state[0], 16, mask32)
+        state[2] = (state[2] + state[3]) and mask32
+        state[1] = rl(state[1] xor state[2], 12, mask32)
+        state[0] = (state[0] + state[1]) and mask32
+        state[3] = rl(state[3] xor state[0], 8, mask32)
+        state[2] = (state[2] + state[3]) and mask32
+        state[1] = rl(state[1] xor state[2], 7, mask32)
+        return state
+    }
+
+    // Constantes d'état et angles de rotation imposés par l'algorithme PoW type BLAKE :
+    // les nommer serait du bruit, elles ne sont pas paramétrables.
+    @Suppress("MagicNumber")
     private fun solvePow(nonce: String, difficulty: Int, maxIterations: Int = 200000): String {
         val bufferSize = 512
         val bufferMask = 511
@@ -293,93 +377,53 @@ class FilemoonExtractor(private val client: OkHttpClient) {
         val finalConst = 2246822519L
         val mask32 = 0xFFFFFFFFL
 
-        fun rl(val_: Long, shift: Int): Long = ((val_ shl shift) or (val_ ushr (32 - shift))) and mask32
-
         val prefix = "$nonce:".toByteArray(Charsets.ISO_8859_1)
 
         for (counter in 0 until maxIterations) {
             val counterBytes = counter.toString().toByteArray(Charsets.ISO_8859_1)
             val inputBytes = prefix + counterBytes
 
-            var s0 = 1779033703L
-            var s1 = 3144134277L
-            var s2 = 1013904242L
-            var s3 = 2773480762L
+            var state = longArrayOf(1779033703L, 3144134277L, 1013904242L, 2773480762L)
 
             for (b in inputBytes) {
                 val bLong = b.toLong() and 0xFFL
-                s0 = (s0 + bLong) and mask32
-                s0 = rl(s0, 7)
-                s0 = (s0 + s1) and mask32
-                s3 = rl(s3 xor s0, 16)
-                s2 = (s2 + s3) and mask32
-                s1 = rl(s1 xor s2, 12)
-                s0 = (s0 + s1) and mask32
-                s3 = rl(s3 xor s0, 8)
-                s2 = (s2 + s3) and mask32
-                s1 = rl(s1 xor s2, 7)
+                state[0] = (state[0] + bLong) and mask32
+                state[0] = rl(state[0], 7, mask32)
+                state = mixingRound(state, mask32)
             }
 
             repeat(8) {
-                s0 = (s0 + s1) and mask32
-                s3 = rl(s3 xor s0, 16)
-                s2 = (s2 + s3) and mask32
-                s1 = rl(s1 xor s2, 12)
-                s0 = (s0 + s1) and mask32
-                s3 = rl(s3 xor s0, 8)
-                s2 = (s2 + s3) and mask32
-                s1 = rl(s1 xor s2, 7)
+                state = mixingRound(state, mask32)
             }
 
             val buf = LongArray(bufferSize)
             for (i in 0 until bufferSize) {
-                s0 = (s0 + s1) and mask32
-                s3 = rl(s3 xor s0, 16)
-                s2 = (s2 + s3) and mask32
-                s1 = rl(s1 xor s2, 12)
-                s0 = (s0 + s1) and mask32
-                s3 = rl(s3 xor s0, 8)
-                s2 = (s2 + s3) and mask32
-                s1 = rl(s1 xor s2, 7)
-                buf[i] = (s0 xor s2) and mask32
+                state = mixingRound(state, mask32)
+                buf[i] = (state[0] xor state[2]) and mask32
             }
 
             repeat(2) {
                 for (si in 0 until bufferSize) {
                     val a = (buf[si] and bufferMask.toLong()).toInt()
                     var c = (buf[si] + buf[a]) and mask32
-                    c = rl(c, 13)
+                    c = rl(c, 13, mask32)
                     c = (c xor ((buf[(si + 1) and bufferMask] * initConst) and mask32)) and mask32
                     buf[si] = c
-                    s0 = (s0 xor c) and mask32
-                    s0 = (s0 + s1) and mask32
-                    s3 = rl(s3 xor s0, 16)
-                    s2 = (s2 + s3) and mask32
-                    s1 = rl(s1 xor s2, 12)
-                    s0 = (s0 + s1) and mask32
-                    s3 = rl(s3 xor s0, 8)
-                    s2 = (s2 + s3) and mask32
-                    s1 = rl(s1 xor s2, 7)
+                    state[0] = (state[0] xor c) and mask32
+                    state = mixingRound(state, mask32)
                 }
             }
 
-            s0 = (s0 + s1) and mask32
-            s3 = rl(s3 xor s0, 16)
-            s2 = (s2 + s3) and mask32
-            s1 = rl(s1 xor s2, 12)
-            s0 = (s0 + s1) and mask32
-            s3 = rl(s3 xor s0, 8)
-            s2 = (s2 + s3) and mask32
-            s1 = rl(s1 xor s2, 7)
+            state = mixingRound(state, mask32)
 
-            var outVal = s0
+            var outVal = state[0]
             for (ci in 0 until 64) {
                 val d = buf[ci]
                 outVal = (outVal + d) and mask32
-                outVal = rl(outVal, 5)
+                outVal = rl(outVal, 5, mask32)
                 outVal = (outVal xor ((d * finalConst) and mask32)) and mask32
             }
-            outVal = (outVal xor s2) and mask32
+            outVal = (outVal xor state[2]) and mask32
 
             val actualLeading = if (outVal > 0) java.lang.Long.numberOfLeadingZeros(outVal) - 32 else 32
 
@@ -387,12 +431,12 @@ class FilemoonExtractor(private val client: OkHttpClient) {
                 return counter.toString()
             }
         }
-        throw Exception("PoW solver: no solution found in $maxIterations iterations")
+        extractionFailure("PoW solver: no solution found in $maxIterations iterations")
     }
 
     private fun generateClientFingerprint(userAgent: String): ClientFingerprint {
-        val screenWidths = listOf(1920, 2560, 1366, 1440, 1680)
-        val screenHeights = listOf(1080, 1440, 768, 900, 1050)
+        val screenWidths = SCREEN_WIDTHS
+        val screenHeights = SCREEN_HEIGHTS
         val idx = Random.nextInt(screenWidths.size)
 
         return ClientFingerprint(
@@ -403,7 +447,7 @@ class FilemoonExtractor(private val client: OkHttpClient) {
             colorDepth = 24,
             languages = listOf("fr-FR", "fr", "en-US", "en"),
             timezone = "Europe/Paris",
-            hardwareConcurrency = listOf(4, 8, 12, 16).random(),
+            hardwareConcurrency = HARDWARE_CONCURRENCY_OPTIONS.random(),
             touchPoints = 0,
             webglVendor = listOf("Intel", "NVIDIA Corporation", "AMD").random(),
             webglRenderer = listOf(
@@ -411,11 +455,11 @@ class FilemoonExtractor(private val client: OkHttpClient) {
                 "NVIDIA GeForce GTX 1070",
                 "Mesa Intel(R) UHD Graphics 620",
             ).random(),
-            canvasHash = randomB64Url(32),
-            audioHash = randomB64Url(32),
-            webglParamsHash = randomB64Url(32),
-            fontsHash = randomB64Url(32),
-            codecsHash = randomB64Url(32),
+            canvasHash = randomB64Url(FINGERPRINT_HASH_BYTES),
+            audioHash = randomB64Url(FINGERPRINT_HASH_BYTES),
+            webglParamsHash = randomB64Url(FINGERPRINT_HASH_BYTES),
+            fontsHash = randomB64Url(FINGERPRINT_HASH_BYTES),
+            codecsHash = randomB64Url(FINGERPRINT_HASH_BYTES),
             mediaDevices = "ai0ao0vi0",
             pointerType = "fine,hover",
             extra = mapOf("vendor" to "", "appVersion" to "5.0 (X11)"),
@@ -423,16 +467,16 @@ class FilemoonExtractor(private val client: OkHttpClient) {
     }
 
     private fun buildLegacyFingerprint(): Map<String, JsonElement> {
-        val vId = Random.nextBytes(16).toHex()
-        val dId = Random.nextBytes(16).toHex()
-        val ctime = System.currentTimeMillis() / 1000
+        val vId = Random.nextBytes(FINGERPRINT_ID_BYTES).toHex()
+        val dId = Random.nextBytes(FINGERPRINT_ID_BYTES).toHex()
+        val ctime = System.currentTimeMillis() / MILLIS_PER_SECOND
 
         val tData = mutableMapOf<String, JsonElement>(
             "viewer_id" to JsonPrimitive(vId),
             "device_id" to JsonPrimitive(dId),
-            "confidence" to JsonPrimitive(Random.nextDouble(0.6, 0.9)),
+            "confidence" to JsonPrimitive(Random.nextDouble(FINGERPRINT_CONFIDENCE_MIN, FINGERPRINT_CONFIDENCE_MAX)),
             "iat" to JsonPrimitive(ctime),
-            "exp" to JsonPrimitive(ctime + 600),
+            "exp" to JsonPrimitive(ctime + FINGERPRINT_TOKEN_TTL_SECONDS),
         )
 
         val tBdata = Base64.encodeToString(json.encodeToString(tData).toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
@@ -468,7 +512,7 @@ class FilemoonExtractor(private val client: OkHttpClient) {
     private inline fun <reified T> Response.parseAs(): T {
         val bodyStr = body.string()
         if (!isSuccessful) {
-            throw Exception("HTTP $code: $bodyStr")
+            extractionFailure("HTTP $code: $bodyStr")
         }
         return json.decodeFromString(bodyStr)
     }
@@ -476,6 +520,7 @@ class FilemoonExtractor(private val client: OkHttpClient) {
     private fun String.toHttpUrlOrNull() = try {
         toHttpUrl()
     } catch (e: Exception) {
+        Log.w(FILEMOON_LOG, "URL invalide ignorée : $this", e)
         null
     }
 
@@ -594,6 +639,13 @@ class FilemoonExtractor(private val client: OkHttpClient) {
 
     companion object {
         private val REDIRECT_DOMAINS = listOf("boosteradx.online", "byse.sx")
+
+        /** Résolutions écran du fingerprint navigateur. */
+        private val SCREEN_WIDTHS = listOf(1920, 2560, 1366, 1440, 1680)
+        private val SCREEN_HEIGHTS = listOf(1080, 1440, 768, 900, 1050)
+
+        /** Nombre de cœurs exposé au fingerprint. */
+        private val HARDWARE_CONCURRENCY_OPTIONS = listOf(4, 8, 12, 16)
 
         @Volatile
         private var cachedFingerprint: Fingerprint? = null

@@ -25,6 +25,17 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
+/** Nombre de tentatives avant d'abandonner une extraction de playlist. */
+private const val MAX_EXTRACT_ATTEMPTS = 3
+
+/** Tailles d'unités utilisées pour formater un débit. */
+private const val BYTES_PER_GB = 1_000_000_000L
+private const val BYTES_PER_MB = 1_000_000L
+private const val BYTES_PER_KB = 1_000L
+
+/** Tolérance d'arrondi avant de préférer la qualité entière déduite du débit. */
+private const val QUALITY_ROUNDING_TOLERANCE = 5
+
 class PlaylistUtils(private val client: OkHttpClient, private val headers: Headers = Headers.EMPTY) {
 
     // ================================ M3U8 ================================
@@ -85,28 +96,8 @@ class PlaylistUtils(private val client: OkHttpClient, private val headers: Heade
         },
     ): List<ExtractedSource> {
         val masterHeaders = masterHeadersGen(headers, referer)
+        val masterPlaylist = fetchMasterPlaylist(playlistUrl, masterHeaders)
 
-        var masterPlaylist = ""
-        var attempts = 0
-        while (attempts < 3) {
-            try {
-                masterPlaylist = client.newCall(GET(playlistUrl, masterHeaders))
-                    .awaitSuccess().bodyString()
-                break
-            } catch (e: Exception) {
-                val httpCode = e.safeHttpCode
-                if (httpCode == 404 || httpCode == 410) {
-                    throw ContentUnavailableException("HLS playlist unavailable ($httpCode): $playlistUrl")
-                }
-                attempts++
-                if (attempts >= 3) {
-                    Log.e(PLAYLIST_LOG, "Failed to fetch HLS playlist after 3 attempts: $playlistUrl", e)
-                    throw e
-                }
-                Log.w(PLAYLIST_LOG, "HLS fetch failed (attempt $attempts), retrying in 1s... (${e.message})")
-                delay(1.seconds)
-            }
-        }
         // Check if there isn't multiple streams available
         if (PLAYLIST_SEPARATOR !in masterPlaylist) {
             return listOf(
@@ -120,60 +111,117 @@ class PlaylistUtils(private val client: OkHttpClient, private val headers: Heade
         }
 
         // Get subtitles
-        val subtitleTracks = subtitleList + SUBTITLE_REGEX.findAll(masterPlaylist).mapNotNull {
-            Track(
-                UrlUtils.fixUrl(it.groupValues[2], playlistUrl) ?: return@mapNotNull null,
-                it.groupValues[1],
-            )
-        }.toList()
+        val subtitleTracks = subtitleList + parseSubtitleTracks(masterPlaylist, playlistUrl)
 
         // Get audio tracks
-        val audioTracks = audioList + AUDIO_REGEX.findAll(masterPlaylist).mapNotNull {
-            Track(
-                UrlUtils.fixUrl(it.groupValues[2], playlistUrl) ?: return@mapNotNull null,
-                it.groupValues[1],
-            )
-        }.toList()
+        val audioTracks = audioList + parseAudioTracks(masterPlaylist, playlistUrl)
 
         return masterPlaylist.substringAfter(PLAYLIST_SEPARATOR).split(PLAYLIST_SEPARATOR).mapNotNull { stream ->
-            val codec = CODECS_REGEX.find(stream)?.groupValues?.get(1)
-            if (!codec.isNullOrBlank()) {
-                // Skip audio only streams. Can check if `codecs` starts with any of avc/hev1/hvc1/vp9/av01.
-                val codecs = codec.split(',')
-                if (codecs.all { it.startsWith("mp4a") }) return@mapNotNull null
-            }
-
-            val resolution = RESOLUTION_REGEX.find(stream)?.groupValues?.get(1) ?: ""
-            val rawQuality = QUALITY_REGEX.find(resolution)?.groupValues?.get(1) ?: ""
-            val quality = toStandardQuality(rawQuality)
-
-            val frameRate = FRAME_RATE_REGEX.find(stream)?.groupValues?.get(1)
-                ?.toDoubleOrNull()
-                ?.let { fps ->
-                    "${fps.roundToInt()}fps"
-                }
-
-            val bandwidth = BANDWIDTH_REGEX.find(stream)
-                ?.groupValues?.get(1)
-                ?.toLongOrNull()
-
-            val videoUrl = stream.substringAfter("\n").substringBefore("\n").let { url ->
-                UrlUtils.fixUrl(url, playlistUrl)?.trimEnd()
-            } ?: return@mapNotNull null
-
-            bandwidth to ExtractedSource(
-                url = videoUrl,
-                quality = quality,
-                frameRate = frameRate,
-                headers = videoHeadersGen(headers, referer, videoUrl),
-                subtitleTracks = subtitleTracks,
-                audioTracks = audioTracks,
+            parseVariant(
+                stream,
+                playlistUrl,
+                subtitleTracks,
+                audioTracks,
+                toStandardQuality,
+                videoHeadersGen,
+                referer,
             )
         }
             .sortedByDescending { (bandwidth, _) ->
                 bandwidth ?: 0L
             }
             .map { (_, video) -> video }
+    }
+
+    /**
+     * Récupère le playlist maître en réessayant au plus [MAX_EXTRACT_ATTEMPTS] fois.
+     * Un code 404/410 est bloquant, les autres erreurs sont retentées puis relancées.
+     */
+    private suspend fun fetchMasterPlaylist(
+        playlistUrl: String,
+        masterHeaders: Headers,
+    ): String {
+        var attempts = 0
+        while (attempts < MAX_EXTRACT_ATTEMPTS) {
+            try {
+                return client.newCall(GET(playlistUrl, masterHeaders))
+                    .awaitSuccess().bodyString()
+            } catch (e: Exception) {
+                val httpCode = e.safeHttpCode
+                if (httpCode == 404 || httpCode == 410) {
+                    throw ContentUnavailableException("HLS playlist unavailable ($httpCode): $playlistUrl", e)
+                }
+                attempts++
+                if (attempts >= MAX_EXTRACT_ATTEMPTS) {
+                    Log.e(PLAYLIST_LOG, "Failed to fetch HLS playlist after 3 attempts: $playlistUrl", e)
+                    throw e
+                }
+                Log.w(PLAYLIST_LOG, "HLS fetch failed (attempt $attempts), retrying in 1s... (${e.message})")
+                delay(1.seconds)
+            }
+        }
+        return ""
+    }
+
+    /** Pistes de sous-titres déclarées par le playlist maître. */
+    private fun parseSubtitleTracks(masterPlaylist: String, playlistUrl: String): List<Track> = SUBTITLE_REGEX.findAll(masterPlaylist).mapNotNull {
+        Track(
+            UrlUtils.fixUrl(it.groupValues[2], playlistUrl) ?: return@mapNotNull null,
+            it.groupValues[1],
+        )
+    }.toList()
+
+    /** Pistes audio déclarées par le playlist maître. */
+    private fun parseAudioTracks(masterPlaylist: String, playlistUrl: String): List<Track> = AUDIO_REGEX.findAll(masterPlaylist).mapNotNull {
+        Track(
+            UrlUtils.fixUrl(it.groupValues[2], playlistUrl) ?: return@mapNotNull null,
+            it.groupValues[1],
+        )
+    }.toList()
+
+    /** Convertit une variante du playlist maître en source extraite, ou null si elle est ignorée. */
+    private fun parseVariant(
+        stream: String,
+        playlistUrl: String,
+        subtitleTracks: List<Track>,
+        audioTracks: List<Track>,
+        toStandardQuality: (String) -> String,
+        videoHeadersGen: (Headers, String, String) -> Headers,
+        referer: String,
+    ): Pair<Long?, ExtractedSource>? {
+        val codec = CODECS_REGEX.find(stream)?.groupValues?.get(1)
+        if (!codec.isNullOrBlank()) {
+            // Skip audio only streams. Can check if `codecs` starts with any of avc/hev1/hvc1/vp9/av01.
+            val codecs = codec.split(',')
+            if (codecs.all { it.startsWith("mp4a") }) return null
+        }
+
+        val resolution = RESOLUTION_REGEX.find(stream)?.groupValues?.get(1) ?: ""
+        val rawQuality = QUALITY_REGEX.find(resolution)?.groupValues?.get(1) ?: ""
+        val quality = toStandardQuality(rawQuality)
+
+        val frameRate = FRAME_RATE_REGEX.find(stream)?.groupValues?.get(1)
+            ?.toDoubleOrNull()
+            ?.let { fps ->
+                "${fps.roundToInt()}fps"
+            }
+
+        val bandwidth = BANDWIDTH_REGEX.find(stream)
+            ?.groupValues?.get(1)
+            ?.toLongOrNull()
+
+        val videoUrl = stream.substringAfter("\n").substringBefore("\n").let { url ->
+            UrlUtils.fixUrl(url, playlistUrl)?.trimEnd()
+        } ?: return null
+
+        return bandwidth to ExtractedSource(
+            url = videoUrl,
+            quality = quality,
+            frameRate = frameRate,
+            headers = videoHeadersGen(headers, referer, videoUrl),
+            subtitleTracks = subtitleTracks,
+            audioTracks = audioTracks,
+        )
     }
 
     fun generateMasterHeaders(baseHeaders: Headers, referer: String): Headers = baseHeaders.newBuilder().apply {
@@ -271,9 +319,9 @@ class PlaylistUtils(private val client: OkHttpClient, private val headers: Heade
 
     private fun formatBytes(bytes: Long?): String = when {
         bytes == null -> ""
-        bytes >= 1_000_000_000 -> "%.2f GB/s".format(bytes / 1_000_000_000.0)
-        bytes >= 1_000_000 -> "%.2f MB/s".format(bytes / 1_000_000.0)
-        bytes >= 1_000 -> "%.2f KB/s".format(bytes / 1_000.0)
+        bytes >= BYTES_PER_GB -> "%.2f GB/s".format(bytes / BYTES_PER_GB.toDouble())
+        bytes >= BYTES_PER_MB -> "%.2f MB/s".format(bytes / BYTES_PER_MB.toDouble())
+        bytes >= BYTES_PER_KB -> "%.2f KB/s".format(bytes / BYTES_PER_KB.toDouble())
         bytes > 1 -> "$bytes bytes/s"
         bytes == 1L -> "$bytes byte/s"
         else -> ""
@@ -290,7 +338,7 @@ class PlaylistUtils(private val client: OkHttpClient, private val headers: Heade
     private fun stnQuality(quality: String): String {
         val intQuality = quality.trim().toIntOrNull() ?: return quality
         val result = STANDARD_QUALITIES.minByOrNull { abs(it - intQuality) } ?: intQuality
-        return if (abs(result - intQuality) <= 5) "${result}p" else "${intQuality}p"
+        return if (abs(result - intQuality) <= QUALITY_ROUNDING_TOLERANCE) "${result}p" else "${intQuality}p"
     }
 
     /**

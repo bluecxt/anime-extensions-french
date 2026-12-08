@@ -10,10 +10,12 @@ import fr.bluecxt.core.model.ContentUnavailableException
 import fr.bluecxt.core.model.ExtractionException
 import fr.bluecxt.core.model.RateLimitException
 import keiyoushi.utils.useAsJsoup
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Headers
@@ -64,7 +66,7 @@ private val CHROME_VERSION_REGEX = Regex("""Chrome/(\d+)""")
  * derived from the given or active User-Agent string.
  */
 fun Headers.Builder.addClientHints(userAgent: String? = null): Headers.Builder {
-    val actualUserAgent = userAgent ?: DEFAULT_USER_AGENT ?: throw IllegalStateException()
+    val actualUserAgent = userAgent ?: DEFAULT_USER_AGENT ?: error("User-Agent and DEFAULT_USER_AGENT are both null")
     val chromeMatch = CHROME_VERSION_REGEX.find(actualUserAgent)
     if (chromeMatch != null) {
         val major = chromeMatch.groupValues[1]
@@ -103,7 +105,30 @@ fun defaultHeaders(
 /**
  * Normalize a String by putting everything in lowercase and keep only letter and digit
  */
-fun String.normalize(): String = lowercase().filter { it.isLetterOrDigit() }.trim()
+fun String.normalize(): String = buildString(length) {
+    var lastWasSpace = true
+    for (c in this@normalize) {
+        if (c.isLetterOrDigit() || c.category == CharCategory.LETTER_NUMBER || c.category == CharCategory.OTHER_NUMBER) {
+            append(c.lowercaseChar())
+            lastWasSpace = false
+        } else if (!lastWasSpace) {
+            append(' ')
+            lastWasSpace = true
+        }
+    }
+    if (isNotEmpty() && last() == ' ') {
+        setLength(length - 1)
+    }
+}
+
+/**
+ * Fabriques dédiées aux échecs de [Call.awaitSuccessOrUnavailable], une par type d'exception.
+ */
+private fun unavailableFailure(message: String): Nothing = throw ContentUnavailableException(message)
+
+private fun rateLimitFailure(message: String): Nothing = throw RateLimitException(message)
+
+private fun extractionFailure(message: String): Nothing = throw ExtractionException(message)
 
 /**
  * Awaits response and verifies status:
@@ -120,17 +145,17 @@ suspend fun Call.awaitSuccessOrUnavailable(
     val response = this.await()
     if (response.code in unavailableCodes) {
         response.close()
-        throw ContentUnavailableException("Video unavailable (${response.code}) $url")
+        unavailableFailure("Video unavailable (${response.code}) $url")
     }
     if (response.code in rateLimitCodes) {
         response.close()
-        throw RateLimitException("Rate limited (${response.code}) for $url")
+        rateLimitFailure("Rate limited (${response.code}) for $url")
     }
     if (throwNonSuccessful && !response.isSuccessful) {
         val errCode = response.code
         val errMsg = response.message
         response.close()
-        throw ExtractionException("HTTP $errCode ($errMsg) for $url")
+        extractionFailure("HTTP $errCode ($errMsg) for $url")
     }
     return response
 }
@@ -236,6 +261,34 @@ suspend inline fun <A, B> Iterable<A>.parallelCatchingCancellableFlatMap(
 }
 
 /**
+ * Parallel implementation of [Iterable.flatMap], running the transform function
+ * inside [runCatchingCancellable] on [Dispatchers.IO].
+ *
+ * Catches and ignores failures while filtering out null collections,
+ * while preserving coroutine cooperative cancellation.
+ *
+ * Note: Do NOT use [kotlinx.coroutines.withTimeout] inside [f] as it throws
+ * [kotlinx.coroutines.TimeoutCancellationException], which would cancel sibling coroutines.
+ */
+suspend inline fun <A, B> Iterable<A>.parallelCatchingCancellableFlatMapNotNull(
+    crossinline f: suspend (A) -> Iterable<B>?,
+): List<B> = withContext(Dispatchers.IO) {
+    map {
+        async {
+            runCatchingCancellable { f(it) }.getOrNull()
+        }
+    }.awaitAll().filterNotNull().flatten()
+}
+
+/**
+ * Thread-blocking parallel implementation of [Iterable.flatMap], running the transform function
+ * inside [runCatchingCancellable] on [Dispatchers.IO].
+ */
+inline fun <A, B> Iterable<A>.parallelCatchingCancellableFlatMapNotNullBlocking(
+    crossinline f: suspend (A) -> Iterable<B>?,
+): List<B> = runBlocking { parallelCatchingCancellableFlatMapNotNull(f) }
+
+/**
  * Thread-blocking parallel implementation of [Iterable.flatMap], running the transform function
  * inside [runCatchingCancellable] on [Dispatchers.IO].
  */
@@ -259,14 +312,16 @@ val Throwable.safeHttpCode: Int?
             val method = this.javaClass.getMethod("getCode")
             val result = method.invoke(this) as? Int
             if (result != null) return result
-        } catch (_: Throwable) {}
+        } catch (_: Throwable) {
+        }
 
         // 2. Field reflection
         try {
             val field = this.javaClass.getDeclaredField("code").apply { isAccessible = true }
             val result = field.get(this) as? Int
             if (result != null) return result
-        } catch (_: Throwable) {}
+        } catch (_: Throwable) {
+        }
 
         // 3. Fallback: Parse status code from message "HTTP error <code...>"
         val msg = message ?: return null
@@ -293,3 +348,52 @@ fun CharSequence.containsAny(keywords: Array<String>): Boolean {
 inline val Int.megabytes: Long get() = this.toLong() * 1024 * 1024
 inline val Int.kilobytes: Long get() = this.toLong() * 1024
 inline val Int.gigabytes: Long get() = this.toLong() * 1024 * 1024 * 1024
+
+fun StringBuilder.addTrackers(trackers: Map<Trackers, Int>): StringBuilder = apply {
+    if (trackers.isEmpty()) return this
+    append("Trackers: ")
+    append(trackers.entries.joinToString(" • ") { "[${it.key}](${it.key.buildUrl(it.value)})" })
+    append("\n")
+}
+
+fun StringBuilder.addTrackersEnd(trackers: Map<Trackers, Int>): StringBuilder = apply {
+    if (trackers.isEmpty()) return this
+    append(MD_SEPARATOR)
+    addTrackers(trackers)
+}
+
+const val MD_SEPARATOR = "\n\n---\n\n"
+
+enum class Trackers(val url: String) {
+    AniList("https://anilist.co/anime/"),
+    MyAnimeList("https://myanimelist.net/anime/"),
+    ;
+
+    fun buildUrl(id: Any): String = "$url$id"
+}
+
+suspend fun <T : Any> awaitFirstNonNull(deferreds: List<Deferred<T?>>): T? {
+    if (deferreds.isEmpty()) return null
+
+    val remaining = deferreds.toMutableList()
+    try {
+        while (remaining.isNotEmpty()) {
+            val (result, completedDeferred) = select<Pair<T?, Deferred<T?>>> {
+                remaining.forEach { deferred ->
+                    deferred.onAwait { value ->
+                        value to deferred
+                    }
+                }
+            }
+
+            if (result != null) {
+                return result
+            } else {
+                remaining.remove(completedDeferred)
+            }
+        }
+    } finally {
+        remaining.forEach { it.cancel() }
+    }
+    return null
+}
