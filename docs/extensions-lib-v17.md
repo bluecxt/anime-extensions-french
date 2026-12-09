@@ -342,13 +342,28 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 - [ ] Validation sur **Animiru** (strict) et AniZen : install, popular/search/details/episodes/hosters/vidéos
 - [ ] Merge sur `dev` **seulement** quand Anikku supporte v17
 
-## 8. Décisions à prendre
+## 8. Décisions
 
 - ~~Stratégie de bump~~ : **tranché → A** (JitPack `v17` + `memo`), 100 % strict, pas de vendorisation (cf. §4 bis pour la comparaison).
-- Publier `index.pb` **en plus** de `index.min.json`, ou bascule complète ?
-- Gzip de l'index : oui/non ?
+- ~~Metadata de lib~~ : **tranché → `aniyomix.extensionLib = 17` seul**, pas d'alias `tachiyomix.` (repo moderne, aucun fork visé ne l'utilise).
+- ~~Index~~ : **tranché → on garde `index.min.json` + `repo.json` comme backup**, et on ajoute le **store v2** (`index.pb` protobuf + jumeau JSON) pointé par `repo.json.index_v2`, avec `extensionLib` rempli (cf. §3 bis).
+- ~~Gzip de l'index~~ : à trancher avec le store v2 (Animiru décompresse le gzip avant de sniffer le format, donc les deux marchent).
+- **`supportsRelatedAnime`/`getRelatedAnimeList`** : à trancher (cf. §9 point 1) — flag abstrait dans `core.Source` (explicite, 21 lignes) vs défaut dans `core.Source`.
 - Animés liés : inclure un groupe « Saisons » pour anime-sama, ou seulement le bloc « Voir aussi » du site ?
 - Torrent : dans le périmètre de cette branche, ou branche séparée ?
+
+### 8.1 Le store v2 d'Animiru (format exact, vérifié dans son code)
+
+Animiru (`data/.../extension/service/ExtensionStoreService.kt`) :
+
+1. Il fetch l'URL donnée, gunzip si nécessaire, puis **sniffe le premier octet** :
+   - `[` → **legacy** : l'URL doit finir par `/index.min.json`, et il va chercher `/repo.json` pour les métadonnées (`NetworkLegacyExtensionRepo`) ;
+   - `{` → JSON : `repo.json` legacy ou store v2 (`NetworkExtensionStore`) ;
+   - autre → **protobuf** `NetworkExtensionStore` (c'est le fichier `index.pb`).
+2. `repo.json` accepte `"index_v2": "<url>"` (`NetworkLegacyExtensionRepo.indexV2`) : il **suit** ce pointeur et re-sniffe. C'est le mécanisme de migration propre : legacy conservé, v2 à côté.
+3. Schéma v2 = exactement `index/index.proto` de v17 : `name`, `badgeLabel`, `signingKey`, `contact{website,discord}`, `oneof extensionList(101)/extensionListUrl(102)` ; `Extension{name, packageName, resources{apkUrl,iconUrl}, extensionLib (string), versionCode (long), versionName, contentWarning, isTorrent, sources[]}` ; `Source{id, name, language, homeUrl, mirrorUrls, message}`.
+4. Les entrées **legacy** n'ont pas de champ `extensionLib` : Animiru calcule `version.substringBeforeLast('.')` ; Anikku fait pareil ; AniZen lit `ext.extensionLib` avec défaut `16.0`. Donc l'ajouter aux entrées legacy (champ supplémentaire, ignoré par les modèles qui ne le connaissent pas) corrige l'affichage AniZen sans rien casser.
+5. Côté génération, le plus simple est un **encodeur protobuf minimal en Python** dans `create-repo.py` (varints + longueurs, schéma figé, zéro dépendance), plutôt que d'embarquer `protoc`.
 
 ## 9. Vérifications (09/12/2026) — où chaque affirmation a été contrôlée
 
@@ -377,10 +392,14 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 
 ### Les 3 points à trancher (faits vérifiés, 09/12)
 
-**1. `supportsRelatedAnime = false` et `getRelatedAnimeList` non implémentée**
+**1. `supportsRelatedAnime` / `getRelatedAnimeList` : défaut dans `core` ou surclassement obligatoire ?**
 
-- Fait : Animiru protège **les deux points d'appel** — `AnimeViewModel.kt:1778` (`if (!state.source.supportsRelatedAnime) return`) et `SyncRelatedAnimeWithSource.kt:21` (`.takeIf { it.supportsRelatedAnime } ?: return`). Donc avec `false`, la méthode qui jette par défaut n'est **jamais** appelée, ni par l'interface ni par l'UI.
-- Décision : (a) implémenter quand même `getRelatedAnimeList = emptyList()` dans `core.Source` — une ligne, immunise contre une future app qui appellerait sans garde (recommandé) ; (b) ne fournir que `supportsRelatedAnime = false` et s'appuyer sur les gardes des apps.
+- Fait côté apps : Animiru protège **les deux points d'appel** — `AnimeViewModel.kt:1778` (`if (!state.source.supportsRelatedAnime) return`) et `SyncRelatedAnimeWithSource.kt:21` (`.takeIf { it.supportsRelatedAnime } ?: return`). AniZen appelle `getRelatedAnimeList` sans garde mais avale `UnsupportedOperationException` (`GetRelatedAnime.kt:19`). Donc `false` ne casse rien, et « ne pas implémenter la liste » ne casse pas non plus.
+- Le vrai choix est **de conception** : la lib v17 rend `supportsRelatedAnime` **abstrait**. Il faut donc que *quelqu'un* l'implémente. Trois niveaux possibles :
+  - **(a) implicite** : `core.Source` fournit `supportsRelatedAnime = false` + `getRelatedAnimeList = emptyList()`. Zéro travail par extension, mais le choix n'est visible nulle part.
+  - **(b) explicite** : `core.Source` redéclare les deux en `abstract`. Chaque extension doit donc écrire deux lignes (`supportsRelatedAnime = false`, `getRelatedAnimeList = emptyList()`), et le compilateur **force** la décision ; on les remplace par la vraie implémentation quand une source a des relations. Coût : 21 × 2 lignes.
+  - **(c) hybride** (recommandé) : `supportsRelatedAnime` **abstrait** dans `core.Source` (la décision est explicite et vérifiée par le compilateur, une ligne par extension), et `getRelatedAnimeList` avec un défaut `emptyList()` dans `core.Source` (c'est une donnée, pas une décision ; forcer son écriture 21 fois quand le flag vaut `false` produit du code mort).
+- Contre-argument à (c) : si une extension passe `supportsRelatedAnime = true` et oublie d'implémenter la liste, elle renverra silencieusement une liste vide. Avec (b), le compilateur l'aurait forcée à écrire quelque chose — mais « quelque chose » peut aussi être `emptyList()`. Le vrai garde-fou reste un test par extension.
 
 **2. `aniyomix.extensionLib` vs `tachiyomix.extensionLib`**
 
