@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.GET
@@ -35,6 +36,12 @@ import okhttp3.Request
 import uy.kohesive.injekt.injectLazy
 
 private const val TOO_MANY_REQUEST_CODE = 429
+
+/** Numéro de saison porté par un titre (« Saison 2 », « Season 2 »). */
+private val SEASON_NUMBER_REGEX = Regex("""(?i)(?:Saison|Season)\s*(\d+)""")
+
+/** Étiquette de version retirée du titre d'affichage (« (VF+VOSTFR) », « (UNCUT) »). */
+private val CLEAN_TITLE_REGEX = Regex("(?i)\\s*\\((VF|VOSTFR|VF\\+VOSTFR|VOST|UNCUT)\\)")
 
 open class FrenchManga(
     override val name: String = "French-Manga",
@@ -92,13 +99,13 @@ open class FrenchManga(
     }
 
     private fun unifyAnimes(animes: List<SAnime>): List<SAnime> = animes.distinctBy { it.url }.groupBy {
-        it.title.replace(cleanRegex, "").trim()
+        it.title.replace(CLEAN_TITLE_REGEX, "").trim()
     }.map { (title, versions) ->
         val anime = versions.first()
         anime.title = title
 
         val allVersions = versions.flatMap { v ->
-            val vText = cleanRegex.find(v.title)?.groupValues?.get(1) ?: ""
+            val vText = CLEAN_TITLE_REGEX.find(v.title)?.groupValues?.get(1) ?: ""
             vText.split("+", "/")
         }.map { it.trim().uppercase() }.distinct().filter { it.isNotEmpty() }
 
@@ -221,8 +228,7 @@ open class FrenchManga(
         }
 
         val tmdbMetadata = fetchTmdbMetadata(cleanTitle(anime.title))
-        val sNumRegex = Regex("""(?i)(?:Saison|Season)\s*(\d+)""")
-        val sNumMatch = sNumRegex.find(anime.title)
+        val sNumMatch = SEASON_NUMBER_REGEX.find(anime.title)
         val sNum = sNumMatch?.groupValues?.get(1)?.toIntOrNull() ?: 1
         val sPrefix = if (sNumMatch != null && sNum > 1) "[S$sNum] " else ""
 
@@ -249,6 +255,34 @@ open class FrenchManga(
                 summary = epMeta?.third
             }
         }.sortedByDescending { it.episode_number }
+    }
+
+    /**
+     * Rafraîchit détails et épisodes (extensions-lib 17).
+     *
+     * Les deux moitiés ne partagent aucune lecture : les détails lisent la page HTML
+     * `index.php?newsid=…`, alors que les épisodes interrogent TMDB puis l'API AJAX
+     * `manga_episodes_api.php`, une requête par identifiant de version. Les appels restent donc
+     * séparés, et séquentiels : la liste d'épisodes réutilise le titre que les détails viennent
+     * d'écrire, et c'est aussi le comportement de l'enchaînement qu'ils remplacent.
+     *
+     * @param anime fiche à rafraîchir ; laissée intacte quand [fetchDetails] est faux.
+     * @param episodes épisodes déjà connus, renvoyés tels quels quand [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     * @return la fiche et les épisodes rafraîchis selon les drapeaux.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val updatedAnime = if (fetchDetails) getAnimeDetails(anime) else anime
+        val updatedEpisodes = if (fetchEpisodes) getEpisodeList(updatedAnime) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     @OptIn(ExperimentalSerializationApi::class)
@@ -323,8 +357,7 @@ open class FrenchManga(
 
     // ============================ Utils =============================
 
-    private fun cleanTitle(title: String): String = title.replace(cleanRegex, "").trim()
-    private val cleanRegex = Regex("(?i)\\s*\\((VF|VOSTFR|VF\\+VOSTFR|VOST|UNCUT)\\)")
+    private fun cleanTitle(title: String): String = title.replace(CLEAN_TITLE_REGEX, "").trim()
 
     companion object {
         const val PREFIX_SEARCH = "id:"
