@@ -375,11 +375,25 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 | Nos hosts n'ont pas de planche de vignettes | contrôle direct du 09/12 (master HLS Vidmoly, page VOE, page Uqload) |
 | Le harnais sait déjà charger du v17 | `libs/anizen-source-api.jar` contient `memo`, `ThumbnailInfo`, `AnimeRelation`, `HttpServer` |
 
-### Reste à vérifier (non bloquant pour la doc)
+### Les 3 points à trancher (faits vérifiés, 09/12)
 
-- Le comportement exact d'Animiru quand `supportsRelatedAnime = false` mais `getRelatedAnimeList` non implémentée : d'après la doc de la lib, la fonction n'est appelée que si `true`.
-- La présence de `tachiyomix.extensionLib` comme ancienne clé côté AniZen (lue en fallback).
-- Notre `index.min.json` : doit-il déclarer `extensionLib` (le proto le permet) ou laisser les apps lire le `versionName` ?
+**1. `supportsRelatedAnime = false` et `getRelatedAnimeList` non implémentée**
+
+- Fait : Animiru protège **les deux points d'appel** — `AnimeViewModel.kt:1778` (`if (!state.source.supportsRelatedAnime) return`) et `SyncRelatedAnimeWithSource.kt:21` (`.takeIf { it.supportsRelatedAnime } ?: return`). Donc avec `false`, la méthode qui jette par défaut n'est **jamais** appelée, ni par l'interface ni par l'UI.
+- Décision : (a) implémenter quand même `getRelatedAnimeList = emptyList()` dans `core.Source` — une ligne, immunise contre une future app qui appellerait sans garde (recommandé) ; (b) ne fournir que `supportsRelatedAnime = false` et s'appuyer sur les gardes des apps.
+
+**2. `aniyomix.extensionLib` vs `tachiyomix.extensionLib`**
+
+- Fait : AniZen lit `aniyomix.extensionLib`, puis l'ancien alias `tachiyomix.extensionLib`, puis le majeur du `versionName` (`ExtensionLoader.kt:297-308`). Animiru ne lit que `aniyomix.extensionLib` (+ versionName en repli, `:54/297-308`). Anikku ne lit **aucune** metadata : uniquement `versionName.substringBeforeLast('.')` (`:273`).
+- Le `versionName` seul suffirait donc aux trois (les trois ont un repli), la metadata ne sert qu'à lever toute ambiguïté de versionName.
+- Décision : (a) déclarer `aniyomix.extensionLib = 17` uniquement (suffit, explicite) ; (b) déclarer aussi `tachiyomix.extensionLib = 17` pour les vieux forks qui ne connaissent que l'ancienne clé (2 lignes de manifeste, zéro risque) ; (c) ne rien déclarer et compter sur le `versionName`.
+
+**3. `extensionLib` dans `index.min.json`**
+
+- Fait : notre `create-repo.py` écrit `"version": <versionName>` (`:105`) et **pas** de champ `extensionLib`.
+  - **Anikku** dérive la version de lib du champ `version` (`ExtensionApi.kt` : `version.substringBeforeLast('.')`), donc il verra `17` tout seul dès qu'on bump le `versionName` et filtrera correctement les extensions incompatibles.
+  - **AniZen** lit un champ `extensionLib` séparé avec **défaut `16.0`** (`ExtensionApi.kt:116`) : dans notre index actuel, il considérera donc nos extensions comme lib 16 (c'est cosmétique — son *loader*, lui, lit l'APK et acceptera 17).
+- Décision : (a) ajouter `extensionLib` (2 lignes dans `create-repo.py`, dérivé du `versionName`) pour qu'AniZen affiche la bonne version ; (b) ne rien ajouter et accepter qu'AniZen affiche 16 par défaut.
 
 ### Point harnais (à faire avec la phase 0)
 
