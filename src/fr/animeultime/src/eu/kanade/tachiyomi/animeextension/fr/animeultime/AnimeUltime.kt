@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import fr.bluecxt.core.ANIMEULTIME_LOG
@@ -32,6 +33,8 @@ import keiyoushi.utils.parallelMap
 import keiyoushi.utils.parallelMapNotNull
 import keiyoushi.utils.post
 import keiyoushi.utils.useAsJsoup
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
@@ -212,6 +215,37 @@ class AnimeUltime : ConfigurableSource() {
                 getEpisodeListVideo(id)
             }
             ).asReversed()
+    }
+
+    /**
+     * Rafraîchit détails et épisodes (extensions-lib 17).
+     *
+     * Rien n'est partageable ici : les détails lisent `SerieOverview.html` alors que les épisodes
+     * lisent `VideoPlayer.html`, ou `AudioPlayer.html` pour une OST. Aucune des deux requêtes ne
+     * consomme un champ que l'autre pose, elles partent donc en parallèle quand les deux drapeaux
+     * sont vrais, et une seule part quand un seul drapeau l'est.
+     *
+     * @param anime fiche à rafraîchir ; laissée intacte quand [fetchDetails] est faux.
+     * @param episodes épisodes déjà connus, renvoyés tels quels quand [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     * @return la fiche et les épisodes rafraîchis selon les drapeaux.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+        if (!fetchDetails) return SAnimeEpisodeUpdate(anime, getEpisodeList(anime))
+        if (!fetchEpisodes) return SAnimeEpisodeUpdate(getAnimeDetails(anime), episodes)
+
+        return coroutineScope {
+            val details = async { getAnimeDetails(anime) }
+            val list = async { getEpisodeList(anime) }
+            SAnimeEpisodeUpdate(details.await(), list.await())
+        }
     }
 
     private suspend fun getEpisodeListVideo(id: Int): List<SEpisode> {
