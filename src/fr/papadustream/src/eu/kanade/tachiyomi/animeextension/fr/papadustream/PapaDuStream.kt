@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.GET
@@ -243,18 +244,44 @@ class PapaDuStream :
     // ============================== Anime Details ===============================
     override suspend fun getAnimeDetails(anime: SAnime): SAnime = coroutineScope {
         val cleanUrl = anime.cleanUrl
-        Log.d(PAPADUSTREAM_LOG, "getAnimeDetails: '${anime.title}', url='$cleanUrl'")
-        val documentDeferred = async {
-            client.newCall(GET("$baseUrl$cleanUrl", headers)).awaitSuccess().useAsJsoup()
-        }
-        val sNumFromPage = extractPapaSeasonNumber(cleanUrl, anime.title)
-        val cleanTitle = cleanAnimeTitle(anime.title)
-        val tvdbMetadataDeferred = async {
-            fetchTvdbMetadata(cleanTitle, sNumFromPage)
-        }
+        val documentDeferred = async { loadDetailsDocument(cleanUrl) }
+        val tvdbMetadataDeferred = async { loadDetailsTvdb(anime, cleanUrl) }
 
-        val document = documentDeferred.await()
-        val tvdbMetadata = tvdbMetadataDeferred.await()
+        refreshDetails(anime, documentDeferred.await(), tvdbMetadataDeferred.await())
+    }
+
+    /**
+     * Charge la page de la fiche.
+     *
+     * La même page porte les métadonnées et les épisodes : [getAnimeDetails], [getEpisodeList] et
+     * [getAnimeEpisodeUpdate] la lisent par ici.
+     *
+     * @param cleanUrl chemin de la fiche, sans fragment.
+     */
+    private suspend fun loadDetailsDocument(cleanUrl: String): Document = client.newCall(GET("$baseUrl$cleanUrl", headers)).awaitSuccess().useAsJsoup()
+
+    /**
+     * Charge les métadonnées TVDB de la fiche depuis son titre courant.
+     *
+     * @param anime fiche dont le titre porte la saison.
+     * @param cleanUrl chemin de la fiche, sans fragment.
+     */
+    private suspend fun loadDetailsTvdb(anime: SAnime, cleanUrl: String): TvdbMetadata? = fetchTvdbMetadata(cleanAnimeTitle(anime.title), extractPapaSeasonNumber(cleanUrl, anime.title))
+
+    /**
+     * Applique à une fiche les métadonnées de sa page déjà chargée.
+     *
+     * Séparé de [getAnimeDetails] pour que [getAnimeEpisodeUpdate] partage une seule lecture de la
+     * fiche entre les détails et la liste d'épisodes.
+     *
+     * @param anime fiche à mettre à jour sur place.
+     * @param document page de la fiche déjà chargée.
+     * @param tvdbMetadata métadonnées TVDB de la fiche, ou `null` quand le service n'en a pas.
+     */
+    private fun refreshDetails(anime: SAnime, document: Document, tvdbMetadata: TvdbMetadata?): SAnime {
+        val cleanUrl = anime.cleanUrl
+        Log.d(PAPADUSTREAM_LOG, "getAnimeDetails: '${anime.title}', url='$cleanUrl'")
+        val sNumFromPage = extractPapaSeasonNumber(cleanUrl, anime.title)
 
         val rawTitle = document.selectFirst("h1")?.text() ?: anime.title
         val cleanedH1 = rawTitle.removePrefixes("Série ", "Serie ")
@@ -294,7 +321,7 @@ class PapaDuStream :
 
         anime.initialized = true
         Log.d(PAPADUSTREAM_LOG, "[Anime Details] SAnime: '${anime.title}' (${anime.url}) -> thumbnail_url: '${anime.thumbnail_url}', description: '${anime.description}'")
-        anime
+        return anime
     }
 
     private fun parseDescriptionAndThumbnail(document: Document, tvdbMetadata: TvdbMetadata?, fallbackThumbnail: String?): Pair<String, String?> {
@@ -397,10 +424,21 @@ class PapaDuStream :
     }
 
     // ============================== Episodes ===============================
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = coroutineScope {
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = readEpisodes(anime, loadDetailsDocument(anime.cleanUrl))
+
+    /**
+     * Lit les épisodes d'une fiche depuis sa page déjà chargée.
+     *
+     * La page de fiche liste les épisodes quand la saison est publiée ; sinon, la dernière saison
+     * liée est chargée en plus.
+     *
+     * @param anime fiche dont on veut les épisodes.
+     * @param detailsDocument page de la fiche déjà chargée.
+     */
+    private suspend fun readEpisodes(anime: SAnime, detailsDocument: Document): List<SEpisode> = coroutineScope {
         val cleanUrl = anime.cleanUrl
         Log.d(PAPADUSTREAM_LOG, "getEpisodeList for '${anime.title}', url='$cleanUrl'")
-        var document = client.newCall(GET("$baseUrl$cleanUrl", headers)).awaitSuccess().useAsJsoup()
+        var document = detailsDocument
 
         val seasonElements = document.select("a.th-hover")
         val hasDirectEpisodes = document.selectFirst("a:has(div.fsa-ep)") != null ||
@@ -438,6 +476,48 @@ class PapaDuStream :
             Log.d(PAPADUSTREAM_LOG, "[Episode Preview] SAnime: '${anime.title}' (${anime.url}) | Episode #${ep.episode_number.toInt()} ('${ep.name}') -> preview_url: '${ep.preview_url}', summary: '${ep.summary}'")
             ep
         }.sortedByDescending { it.episode_number }
+    }
+
+    // ================== Combined details and episodes refresh ==================
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * La page de la fiche porte les deux : elle n'est lue qu'une fois, puis [refreshDetails] et
+     * [readEpisodes] la partagent. Les drapeaux sont respectés strictement :
+     *  - les deux à `false` : les arguments sont renvoyés tels quels, sans aucune requête ;
+     *  - [fetchDetails] à `false` : la fiche fournie est renvoyée intacte, et les épisodes sont
+     *    lus sans elle (la saison se calcule alors depuis le titre fourni) ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle.
+     *
+     * Le calcul TVDB des détails part en parallèle de la page, comme dans [getAnimeDetails] ; une
+     * saison non publiée coûte en plus la page de saison, comme dans [getEpisodeList].
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate = coroutineScope {
+        if (!fetchDetails && !fetchEpisodes) return@coroutineScope SAnimeEpisodeUpdate(anime, episodes)
+
+        val cleanUrl = anime.cleanUrl
+        val documentDeferred = async { loadDetailsDocument(cleanUrl) }
+        val detailsTvdbDeferred = if (fetchDetails) async { loadDetailsTvdb(anime, cleanUrl) } else null
+
+        val document = documentDeferred.await()
+        val updatedAnime = if (detailsTvdbDeferred != null) {
+            refreshDetails(anime, document, detailsTvdbDeferred.await())
+        } else {
+            anime
+        }
+        val updatedEpisodes = if (fetchEpisodes) readEpisodes(updatedAnime, document) else episodes
+        SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     private fun parseEpisodes(document: Document): List<SEpisode> {

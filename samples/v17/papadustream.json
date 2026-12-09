@@ -1,0 +1,238 @@
+{
+    "name": "PapaDuStream combined refresh",
+    "extension": "eu.kanade.tachiyomi.animeextension.fr.papadustream.PapaDuStream",
+    "tests": [
+        {
+            "name": "Four flag combinations",
+            "target": "GET_ANIME_EPISODE_UPDATE",
+            "input": {
+                "anime": {
+                    "url": "/cat-series/animation-s/856-rick-et-morty/1-saison.html",
+                    "title": "Rick et Morty"
+                },
+                "episodes": []
+            },
+            "contract": {
+                "noStub": true
+            },
+            "expected": {
+                "episodeUpdates": [
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "/cat-series/animation-s/856-rick-et-morty/1-saison.html",
+                            "title": "Rick et Morty",
+                            "artist": "Adult Swim, Sola Entertainment, Telecom Animation Film, Titmouse, Harmonius Claptrap, Williams Street",
+                            "author": "Ian Mitchell Cardoni, Harry Belden, Spencer Grammer",
+                            "description": "2013-12-02\n\nAu cours de la saison 1, Rick et Morty rencontrent un prêteur sur gages dans l'espace, vivent dans des univers parallèles et se retrouvent nez à nez avec le diable.",
+                            "genre": "Science Fiction, Comedy, Animation, Adventure",
+                            "status": 1,
+                            "thumbnailUrl": "https://artworks.thetvdb.com/banners/seasons/275274-1-3.jpg",
+                            "fetchType": "Seasons",
+                            "seasonNumber": -2.0,
+                            "initialized": true
+                        },
+                        "episodes": [
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/11-episode.html",
+                                "name": "Épisode 11 - Ricksy Business",
+                                "episodeNumber": 11.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114108.jpg",
+                                "summary": "Pendant que Beth et Jerry s'organisent une escapade romantique, Rick et Summer organisent une énorme fête intergalactique à la maison."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/10-episode.html",
+                                "name": "Épisode 10 - Rencontres du troisième Rick",
+                                "episodeNumber": 10.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114107.jpg",
+                                "summary": "Rick se fait pourchasser par ses soi des autres dimensions, et se dispute avec Morty."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/9-episode.html",
+                                "name": "Épisode 9 - La petite bou-Rick des horreurs",
+                                "episodeNumber": 9.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114106.jpg",
+                                "summary": "Rick apprend que Summer a trouvé un emploi dans une boutique qui s'avère tenue par le diable en personne. Rick utilise alors ses compétences scientifiques pour contrecarrer la magie du démon, et en tire un profit financier. Jerry et Morty passent du temps ensemble et se trouvent embarqués dans une aventure liée à une controverse astronomique."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/8-episode.html",
+                                "name": "Épisode 8 - Télé...visions",
+                                "episodeNumber": 8.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114104.jpg",
+                                "summary": "Rick modifie le modem familial afin d'avoir accès aux chaines de télévision de tous les univers parallèles. Apprenant l'existence de versions différentes d'eux-mêmes dans ces univers parallèles, Jerry, Beth et Summer se désintéressent de la télévision et obtiennent de Rick un appareil leur permettant de tout savoir de ces versions alternatives d'eux-mêmes."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/7-episode.html",
+                                "name": "Épisode 7 - Gazorpazorp Junior",
+                                "episodeNumber": 7.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114103.jpg",
+                                "summary": "Dans une boutique extraterrestre, Morty demande à Rick de lui acheter un robot sexuel. Rick consent mais de retour sur terre, l' \"utilisation\" du robot s'avère avoir des conséquences inattendues."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/6-episode.html",
+                                "name": "Épisode 6 - E-Rick-xir d'amour",
+                                "episodeNumber": 6.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114102.jpg",
+                                "summary": "Morty convainc Rick de lui confectionner un filtre d'amour afin de gagner le cœur de la fille de ses rêves, Jessica. Le filtre s'avère d'une efficacité qui prend une proportion cataclysmique."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/5-episode.html",
+                                "name": "Épisode 5 - La boîte à larbins",
+                                "episodeNumber": 5.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114101.jpg",
+                                "summary": "Jerry se plaint du fait que Morty passe trop de temps avec Rick au lieu de se rendre utile dans la maison. Rick confie alors à Jerry une « boîte à larbins » qui permet de résoudre tout type de problème. Libéré de ses obligations, Morty est donc libre pour partir à l'aventure mais cette fois, il exige d'être celui qui dirigera le cours des événements."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/4-episode.html",
+                                "name": "Épisode 4 - M. Night Shaym-Aliens !",
+                                "episodeNumber": 4.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114100.jpg",
+                                "summary": "Rick et Morty cherchent à s'évader d'une simulation de réalité virtuelle mise en place par des extraterrestres qui tentent ainsi d'amener Rick à dévoiler un secret technologique."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/3-episode.html",
+                                "name": "Épisode 3 - Anatomy Park",
+                                "episodeNumber": 3.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114099.jpg",
+                                "summary": "Dans cet épisode spécial Noël, Rick et Morty essaient de sauver la vie d'un sans-abri. Dans le même temps, les parents de Jerry lui rendent visite, avec une surprise imprévue..."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/2-episode.html",
+                                "name": "Épisode 2 - I, croquette",
+                                "episodeNumber": 2.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114097.jpg",
+                                "summary": "Rick aide Jerry à discipliner son chien, puis s'immisce avec Morty dans les rêves extravagants de M. Goldenfold, son professeur de mathématiques."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/1-episode.html",
+                                "name": "Épisode 1 - De la graine de héros",
+                                "episodeNumber": 1.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114096.jpg",
+                                "summary": "Rick emménage avec la famille de sa fille et devient une mauvaise influence pour son petit fils, Morty."
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "/cat-series/animation-s/856-rick-et-morty/1-saison.html",
+                            "title": "Rick et Morty",
+                            "artist": "Adult Swim, Sola Entertainment, Telecom Animation Film, Titmouse, Harmonius Claptrap, Williams Street",
+                            "author": "Ian Mitchell Cardoni, Harry Belden, Spencer Grammer",
+                            "description": "2013-12-02\n\nAu cours de la saison 1, Rick et Morty rencontrent un prêteur sur gages dans l'espace, vivent dans des univers parallèles et se retrouvent nez à nez avec le diable.",
+                            "genre": "Science Fiction, Comedy, Animation, Adventure",
+                            "status": 1,
+                            "thumbnailUrl": "https://artworks.thetvdb.com/banners/seasons/275274-1-3.jpg",
+                            "fetchType": "Seasons",
+                            "seasonNumber": -2.0,
+                            "initialized": true
+                        }
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "/cat-series/animation-s/856-rick-et-morty/1-saison.html",
+                            "title": "Rick et Morty",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        },
+                        "episodes": [
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/11-episode.html",
+                                "name": "Épisode 11 - Ricksy Business",
+                                "episodeNumber": 11.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114108.jpg",
+                                "summary": "Pendant que Beth et Jerry s'organisent une escapade romantique, Rick et Summer organisent une énorme fête intergalactique à la maison."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/10-episode.html",
+                                "name": "Épisode 10 - Rencontres du troisième Rick",
+                                "episodeNumber": 10.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114107.jpg",
+                                "summary": "Rick se fait pourchasser par ses soi des autres dimensions, et se dispute avec Morty."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/9-episode.html",
+                                "name": "Épisode 9 - La petite bou-Rick des horreurs",
+                                "episodeNumber": 9.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114106.jpg",
+                                "summary": "Rick apprend que Summer a trouvé un emploi dans une boutique qui s'avère tenue par le diable en personne. Rick utilise alors ses compétences scientifiques pour contrecarrer la magie du démon, et en tire un profit financier. Jerry et Morty passent du temps ensemble et se trouvent embarqués dans une aventure liée à une controverse astronomique."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/8-episode.html",
+                                "name": "Épisode 8 - Télé...visions",
+                                "episodeNumber": 8.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114104.jpg",
+                                "summary": "Rick modifie le modem familial afin d'avoir accès aux chaines de télévision de tous les univers parallèles. Apprenant l'existence de versions différentes d'eux-mêmes dans ces univers parallèles, Jerry, Beth et Summer se désintéressent de la télévision et obtiennent de Rick un appareil leur permettant de tout savoir de ces versions alternatives d'eux-mêmes."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/7-episode.html",
+                                "name": "Épisode 7 - Gazorpazorp Junior",
+                                "episodeNumber": 7.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114103.jpg",
+                                "summary": "Dans une boutique extraterrestre, Morty demande à Rick de lui acheter un robot sexuel. Rick consent mais de retour sur terre, l' \"utilisation\" du robot s'avère avoir des conséquences inattendues."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/6-episode.html",
+                                "name": "Épisode 6 - E-Rick-xir d'amour",
+                                "episodeNumber": 6.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114102.jpg",
+                                "summary": "Morty convainc Rick de lui confectionner un filtre d'amour afin de gagner le cœur de la fille de ses rêves, Jessica. Le filtre s'avère d'une efficacité qui prend une proportion cataclysmique."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/5-episode.html",
+                                "name": "Épisode 5 - La boîte à larbins",
+                                "episodeNumber": 5.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114101.jpg",
+                                "summary": "Jerry se plaint du fait que Morty passe trop de temps avec Rick au lieu de se rendre utile dans la maison. Rick confie alors à Jerry une « boîte à larbins » qui permet de résoudre tout type de problème. Libéré de ses obligations, Morty est donc libre pour partir à l'aventure mais cette fois, il exige d'être celui qui dirigera le cours des événements."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/4-episode.html",
+                                "name": "Épisode 4 - M. Night Shaym-Aliens !",
+                                "episodeNumber": 4.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114100.jpg",
+                                "summary": "Rick et Morty cherchent à s'évader d'une simulation de réalité virtuelle mise en place par des extraterrestres qui tentent ainsi d'amener Rick à dévoiler un secret technologique."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/3-episode.html",
+                                "name": "Épisode 3 - Anatomy Park",
+                                "episodeNumber": 3.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114099.jpg",
+                                "summary": "Dans cet épisode spécial Noël, Rick et Morty essaient de sauver la vie d'un sans-abri. Dans le même temps, les parents de Jerry lui rendent visite, avec une surprise imprévue..."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/2-episode.html",
+                                "name": "Épisode 2 - I, croquette",
+                                "episodeNumber": 2.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114097.jpg",
+                                "summary": "Rick aide Jerry à discipliner son chien, puis s'immisce avec Morty dans les rêves extravagants de M. Goldenfold, son professeur de mathématiques."
+                            },
+                            {
+                                "url": "/cat-series/animation-s/856-rick-et-morty/1-saison/1-episode.html",
+                                "name": "Épisode 1 - De la graine de héros",
+                                "episodeNumber": 1.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/275274/episodes/62114096.jpg",
+                                "summary": "Rick emménage avec la famille de sa fille et devient une mauvaise influence pour son petit fils, Morty."
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "/cat-series/animation-s/856-rick-et-morty/1-saison.html",
+                            "title": "Rick et Morty",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}
