@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.animeextension.fr.animesama.legacy.getLegacyVideoList
 import eu.kanade.tachiyomi.animeextension.fr.animesama.metadata.SequelSeasons
 import eu.kanade.tachiyomi.animeextension.fr.animesama.metadata.buildSeasonAnime
 import eu.kanade.tachiyomi.animeextension.fr.animesama.metadata.enrichFromHub
+import eu.kanade.tachiyomi.animeextension.fr.animesama.metadata.withReleaseDate
 import eu.kanade.tachiyomi.animeextension.fr.animesama.model.ContentType
 import eu.kanade.tachiyomi.animeextension.fr.animesama.model.EpisodeKey
 import eu.kanade.tachiyomi.animeextension.fr.animesama.model.LinkSet
@@ -34,6 +35,7 @@ import eu.kanade.tachiyomi.animeextension.fr.animesama.site.SeasonPage
 import eu.kanade.tachiyomi.animeextension.fr.animesama.site.SeasonRef
 import eu.kanade.tachiyomi.animeextension.fr.animesama.site.SitePaths
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
+import eu.kanade.tachiyomi.animesource.model.AnimeRelation
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Hoster
@@ -104,7 +106,11 @@ import kotlin.time.TimeSource
 class AnimeSama :
     ConfigurableSource(),
     JsoupExtensions {
-    override val supportsRelatedAnime: Boolean = false
+    /**
+     * La fiche d'une œuvre déclare ses saisons et un bloc d'œuvres similaires : les deux groupes de
+     * relations se construisent donc depuis la page que les détails lisent déjà.
+     */
+    override val supportsRelatedAnime: Boolean = true
 
     override val name = "Anime-Sama"
 
@@ -282,6 +288,136 @@ class AnimeSama :
 
         return anime.enrichFromHub(hub, tvdb, seasonLabel, isHub)
             .checkAndReportIncompleteness(baseUrl, ::getAnimeUrl, currentName)
+    }
+
+    // ============================ Related anime ============================
+
+    /**
+     * Animés liés à une fiche, groupés par type de relation.
+     *
+     * Deux groupes complémentaires, chacun omis quand il n'apporte aucune fiche :
+     *  - « Saisons » : les saisons et films que la fiche de l'œuvre déclare, dès qu'il y en a au
+     *    moins deux. Ils viennent du même `panneauAnime` que [getSeasonList], mais sont construits
+     *    sans TVDB : la page du hub est déjà chargée, et une fiche liée ne doit pas coûter une
+     *    requête par saison. La saison que la fiche demandée désigne est retirée du groupe.
+     *  - « Œuvres similaires » : les cartes du bloc « Œuvres similaires » de la fiche, c'est-à-dire
+     *    le comportement de l'ancien `fetchRelatedAnimeList`. Les fiches de la même œuvre que la
+     *    fiche demandée sont filtrées. Les cartes restent légères (titre, URL, affiche) : résoudre
+     *    leur type de lecture demanderait une page par carte.
+     *
+     * L'URL de la fiche demandée n'apparaît dans aucun groupe, et un groupe vide n'est jamais
+     * renvoyé.
+     *
+     * @param anime fiche dont on cherche les voisins.
+     */
+    override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> {
+        val stored = anime.storedMedia() ?: return emptyList()
+        val hubPath = SitePaths.hubPath(stored.url)
+        // A page that does not load yields no relation at all, rather than an error that would
+        // break the details screen.
+        val document = pages.load(hubPath) ?: return emptyList()
+        val hub = HubPage.parse(document, hubPath)
+
+        return listOfNotNull(
+            relatedSeasons(anime, stored, hub),
+            relatedCatalogueCards(document, hubPath),
+        )
+    }
+
+    /**
+     * Construit le groupe « Saisons ».
+     *
+     * Une œuvre à saison unique ne ferait que répéter la fiche courante : le groupe n'apparaît
+     * qu'à partir de deux saisons. La saison que la fiche désigne est retirée ; une fiche de hub
+     * n'en désigne aucune et liste donc toutes les saisons.
+     *
+     * @param anime fiche pour laquelle les relations sont construites.
+     * @param stored payload décodé de la fiche.
+     * @param hub métadonnées de la page d'œuvre.
+     */
+    private fun relatedSeasons(anime: SAnime, stored: MediaUrl, hub: HubInfo): AnimeRelation? {
+        if (hub.seasons.size < 2) return null
+
+        val seriesTitle = hub.title?.takeIf { it.isNotBlank() } ?: anime.title
+        val titles = knownTitles(stored, hub)
+        val currentSeason = SitePaths.seasonPath(stored.url)
+        val seasons = hub.seasons
+            .asSequence()
+            .filter { SitePaths.seasonPath(it.path) != currentSeason }
+            .map { season -> relatedSeasonAnime(seriesTitle, anime, hub, season, titles) }
+            .toList()
+        return if (seasons.isEmpty()) null else AnimeRelation(RELATED_SEASONS_GROUP, seasons)
+    }
+
+    /**
+     * Construit la fiche légère d'une saison liée.
+     *
+     * Reprend [buildSeasonAnime] pour les champs que la page d'œuvre déclare déjà, sans la requête
+     * TVDB : une liste de relations doit rester à un seul appel réseau quel que soit le nombre de
+     * saisons.
+     *
+     * @param seriesTitle titre de l'œuvre.
+     * @param series fiche de l'œuvre, utilisée comme repli pour l'affiche.
+     * @param hub métadonnées de la page d'œuvre.
+     * @param season saison déclarée par la page d'œuvre.
+     * @param titles tous les titres connus de l'œuvre.
+     */
+    private fun relatedSeasonAnime(
+        seriesTitle: String,
+        series: SAnime,
+        hub: HubInfo,
+        season: SeasonRef,
+        titles: Set<String>,
+    ): SAnime = SAnime.create().apply {
+        title = SeasonTitles.format(seriesTitle, season.label, titles)
+        url = MediaUrl(
+            url = season.path,
+            titles = titles,
+            season = season.label,
+            lang = SitePaths.language(season.path),
+        ).toJsonString(json)
+        thumbnail_url = hub.posterUrl ?: series.thumbnail_url
+        description = withReleaseDate(hub.synopsis, hub.year)
+        author = hub.studio
+        artist = hub.studio
+        genre = hub.genres.joinToString(", ").takeIf { it.isNotBlank() }
+        status = hub.status
+        background_url = hub.backdropUrl
+        fetch_type = FetchType.Episodes
+        season_number = HUB_SEASON_NUMBER
+        initialized = true
+    }
+
+    /**
+     * Construit le groupe « Œuvres similaires » depuis les cartes de la page d'œuvre.
+     *
+     * C'est le comportement de l'ancien `fetchRelatedAnimeList` : la page rend ses recommandations
+     * comme de simples cartes de catalogue. Les cartes de l'œuvre demandée sont écartées, ainsi
+     * que les doublons, ce qui laisse le groupe vide quand la page ne recommande rien.
+     *
+     * @param document page d'œuvre chargée.
+     * @param hubPath chemin normalisé de l'œuvre à laquelle la page appartient.
+     */
+    private fun relatedCatalogueCards(document: Document, hubPath: String): AnimeRelation? {
+        val cards = CataloguePage.entries(document)
+            .asSequence()
+            .filter { SitePaths.hubPath(it.media.url) != hubPath }
+            .distinctBy { SitePaths.hubPath(it.media.url) }
+            .map { card -> card.toRelatedAnime() }
+            .toList()
+        return if (cards.isEmpty()) null else AnimeRelation(RELATED_SIMILAR_GROUP, cards)
+    }
+
+    /**
+     * Convertit une carte de catalogue en fiche liée.
+     *
+     * Seuls les champs portés par la carte sont remplis : résoudre le type de lecture coûterait
+     * une page d'œuvre par carte, ce que la liste de relations ne doit pas payer.
+     */
+    private fun CatalogueCard.toRelatedAnime(): SAnime = SAnime.create().apply {
+        title = this@toRelatedAnime.title
+        thumbnail_url = this@toRelatedAnime.posterUrl
+        url = this@toRelatedAnime.media.toJsonString(json)
     }
 
     // ============================== Seasons ===============================
@@ -989,5 +1125,11 @@ class AnimeSama :
         /** Message shown when the work page cannot be loaded. */
         private const val WORK_UNAVAILABLE =
             "La fiche de cette œuvre est introuvable sur Anime-Sama. Réessayez plus tard."
+
+        /** Name of the relation group holding the seasons of a work. */
+        private const val RELATED_SEASONS_GROUP = "Saisons"
+
+        /** Name of the relation group holding the catalogue cards the page recommends. */
+        private const val RELATED_SIMILAR_GROUP = "Œuvres similaires"
     }
 }
