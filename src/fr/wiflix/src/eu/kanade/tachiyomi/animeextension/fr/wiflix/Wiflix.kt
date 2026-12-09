@@ -32,7 +32,7 @@ class Wiflix : ConfigurableSource() {
 
     override val name = "Wiflix"
 
-    override val defaultBaseUrl = "https://flemmix.uno"
+    override val defaultBaseUrl = "https://flemmix.bio"
 
     override val lang = "fr"
 
@@ -51,7 +51,7 @@ class Wiflix : ConfigurableSource() {
     override val baseUrl: String
         get() {
             val prefUrl = preferences.getString(CommonPreferences.PREF_URL_KEY, defaultBaseUrl) ?: defaultBaseUrl
-            if (prefUrl.contains("flemmix.city") || prefUrl.contains("flemmix.cloud") || prefUrl.contains("flemmix.eu")) {
+            if (STALE_DOMAINS.any { prefUrl.contains(it) }) {
                 preferences.edit().remove(CommonPreferences.PREF_URL_KEY).apply()
                 return defaultBaseUrl
             }
@@ -408,6 +408,9 @@ class Wiflix : ConfigurableSource() {
     }
 
     companion object {
+        /** Domaines abandonnés : une préférence qui en porte un est réinitialisée. */
+        private val STALE_DOMAINS = listOf("flemmix.city", "flemmix.cloud", "flemmix.eu", "flemmix.uno")
+
         private const val ROT13_SHIFT = 13
         private const val ALPHABET_SIZE = 26
         private const val SIGNATURE_MASK = 0x7fffffff
