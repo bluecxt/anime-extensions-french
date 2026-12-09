@@ -62,7 +62,7 @@ class PluginExtensionLegacy : Plugin<Project> {
             defaultConfig {
                 applicationIdSuffix = project.parent?.name + "." + project.name
                 versionCode = if (theme == null) extVersionCode else theme.baseVersionCode + overrideVersionCode
-                versionName = "16.$versionCode"
+                versionName = "17.$versionCode"
                 base {
                     archivesName.set("aniyomi-$applicationIdSuffix-v$versionName")
                 }

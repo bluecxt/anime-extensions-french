@@ -19,18 +19,19 @@ import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.util.parallelMap
 import fr.bluecxt.core.HUB_SEASON_NUMBER
 import fr.bluecxt.core.MOVIX_LOG
+import fr.bluecxt.core.utils.memoString
 import keiyoushi.core.BuildConfig
 import okhttp3.Response
 import java.net.URLEncoder
 import java.util.concurrent.CancellationException
 
-/** Nombre maximal d'acteurs affichés et position du segment épisode. */
+/** Nombre maximal d'acteurs affichés. */
 private const val MAX_CAST_NAMES = 3
-private const val EPISODE_SEGMENT_INDEX = 4
 
 private val EPISODE_NAME_REGEX = Regex("(?i)Episode \\d+")
 
 class Movix : BaseMovix("Movix") {
+    override val supportsRelatedAnime: Boolean = false
 
     // ========================= TMDB CONSTANTS =========================
 
@@ -290,11 +291,11 @@ class Movix : BaseMovix("Movix") {
     // ========================= VIDEOS =========================
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val parts = hoster.internalData.split("|")
-        val apiPath = parts[0]
+        val apiPath = hoster.memo.memoString(MEMO_KEY_API_PATH)
+        if (apiPath.isEmpty()) return emptyList()
         val targetUrl = "$apiUrl/api/$apiPath"
-        val type = parts.getOrNull(1) ?: "movie"
-        val episode = parts.getOrNull(EPISODE_SEGMENT_INDEX)
+        val type = hoster.memo.memoString(MEMO_KEY_TYPE).ifEmpty { "movie" }
+        val episode = hoster.memo.memoString(MEMO_KEY_EPISODE).ifEmpty { null }
         val brand = hoster.hosterName
 
         Log.d(MOVIX_LOG, "[$brand] → $targetUrl")

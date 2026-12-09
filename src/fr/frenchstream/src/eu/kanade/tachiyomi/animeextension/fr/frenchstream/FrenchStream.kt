@@ -38,6 +38,7 @@ const val MOVIE_EP_NUMBER = -1
 class FrenchStream :
     ConfigurableSource(),
     JsoupExtensions {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "French Stream"
     override val defaultBaseUrl = "https://french-stream.net"

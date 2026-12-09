@@ -19,7 +19,11 @@ import fr.bluecxt.core.tmdb.TmdbMetadata
 import fr.bluecxt.core.tmdb.fetchTmdbMetadata
 import fr.bluecxt.core.tmdb.filterSmartMetadata
 import fr.bluecxt.core.tmdb.utils.sanitizeTitle
+import fr.bluecxt.core.utils.MEMO_KEY_LANG
+import fr.bluecxt.core.utils.MEMO_KEY_URL
+import fr.bluecxt.core.utils.memoString
 import fr.bluecxt.core.utils.safeRelativePath
+import fr.bluecxt.core.utils.stringMemo
 import keiyoushi.utils.useAsJsoup
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -35,6 +39,7 @@ private const val SEASON_SENTINEL_MOVIE = -2.0
 private const val MIN_EPISODE_SUMMARIES = 5
 
 class AnimeSamaFan : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
     override val name = "AnimeSamaFan"
     override val id: Long = EXTENSION_ID
 
@@ -507,14 +512,14 @@ class AnimeSamaFan : ConfigurableSource() {
     override suspend fun getHosterList(episode: SEpisode): List<Hoster> {
         val langsString = episode.scanlator ?: "VOSTFR"
         return langsString.split(", ").map { lang ->
-            Hoster(hosterName = lang, internalData = "${episode.url}|$lang")
+            Hoster(hosterName = lang, memo = stringMemo(MEMO_KEY_URL to episode.url, MEMO_KEY_LANG to lang))
         }
     }
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val data = hoster.internalData.split("|")
-        val episodeUrl = data[0]
-        val lang = data[1]
+        val episodeUrl = hoster.memo.memoString(MEMO_KEY_URL)
+        if (episodeUrl.isEmpty()) return emptyList()
+        val lang = hoster.memo.memoString(MEMO_KEY_LANG)
         val langLabel = lang.uppercase()
         val urlWithLang = if (episodeUrl.contains("?")) {
             "$episodeUrl&lang=${lang.lowercase()}"

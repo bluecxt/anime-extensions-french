@@ -26,6 +26,7 @@ import okhttp3.Response
 import uy.kohesive.injekt.injectLazy
 
 class Wiflix : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "Wiflix"
 
@@ -184,20 +185,20 @@ class Wiflix : ConfigurableSource() {
             val elements = document.select("ul.eplist li.clicbtn").filter { it.text().filter { c -> c.isDigit() }.ifBlank { "1" } == epNum }
 
             if (elements.any { !it.parents().hasClass("blocvostfr") }) {
-                hosters.add(Hoster(hosterName = "VF", hosterUrl = "$baseUrl$animeUrl#$fragment-vf", internalData = "VF", lazy = true))
+                hosters.add(Hoster(hosterName = "VF", hosterUrl = "$baseUrl$animeUrl#$fragment-vf", lazy = true))
             }
             if (elements.any { it.parents().hasClass("blocvostfr") }) {
-                hosters.add(Hoster(hosterName = "VOSTFR", hosterUrl = "$baseUrl$animeUrl#$fragment-vostfr", internalData = "VOSTFR", lazy = true))
+                hosters.add(Hoster(hosterName = "VOSTFR", hosterUrl = "$baseUrl$animeUrl#$fragment-vostfr", lazy = true))
             }
         } else if (fragment == "movie") {
             val vfLinks = document.select("div.tabs-sel.linkstab > a[data-v]")
             val vostfrLinks = document.select("div.vostfr-links a[data-v]")
 
             if (vfLinks.isNotEmpty() || document.selectFirst("div.tabs-sel > a") != null) {
-                hosters.add(Hoster(hosterName = "VF", hosterUrl = "$baseUrl$animeUrl#movie", internalData = "VF", lazy = true))
+                hosters.add(Hoster(hosterName = "VF", hosterUrl = "$baseUrl$animeUrl#movie", lazy = true))
             }
             if (vostfrLinks.isNotEmpty() || document.selectFirst("div.vostfr-links a") != null) {
-                hosters.add(Hoster(hosterName = "VOSTFR", hosterUrl = "$baseUrl$animeUrl#movie", internalData = "VOSTFR", lazy = true))
+                hosters.add(Hoster(hosterName = "VOSTFR", hosterUrl = "$baseUrl$animeUrl#movie", lazy = true))
             }
         }
         Log.d(WIFLIX_LOG, "hosterlist = $hosters")
@@ -207,7 +208,7 @@ class Wiflix : ConfigurableSource() {
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> = coroutineScope {
         val url = hoster.hosterUrl
-        val lang = hoster.internalData // "VF" or "VOSTFR"
+        val lang = hoster.hosterName // "VF" or "VOSTFR"
         val animeUrl = url.substringBefore("#")
         val fragment = url.substringAfter("#")
 

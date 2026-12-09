@@ -15,6 +15,9 @@ import fr.bluecxt.core.model.VoiceLanguage.VF
 import fr.bluecxt.core.source.ConfigurableSource
 import fr.bluecxt.core.tmdb.TmdbMetadata
 import fr.bluecxt.core.tmdb.fetchTmdbMetadataById
+import fr.bluecxt.core.utils.MEMO_KEY_URL
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
 import fr.bluecxt.core.utils.withDefaultHeaders
 import okhttp3.Request
 
@@ -48,6 +51,7 @@ private val mediaList = listOf(
 )
 
 class SouthTV : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "SouthTV"
     override val defaultBaseUrl = "https://southtv.fr"
@@ -184,10 +188,11 @@ class SouthTV : ConfigurableSource() {
 
     // ============================ Video Links =============================
 
-    override suspend fun getHosterList(episode: SEpisode): List<Hoster> = listOf(Hoster(hosterName = "SouthTV", internalData = episode.url))
+    override suspend fun getHosterList(episode: SEpisode): List<Hoster> = listOf(Hoster(hosterName = "SouthTV", memo = memoOf(MEMO_KEY_URL, episode.url)))
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val url = hoster.internalData
+        val url = hoster.memo.memoString(MEMO_KEY_URL)
+        if (url.isEmpty()) return emptyList()
         val videoUrl = "$baseUrl/$url"
         return listOf(Video(videoUrl = videoUrl, videoTitle = "SouthTV").withDefaultHeaders(baseUrl))
     }

@@ -24,6 +24,8 @@ abstract class Madara(
     override val lang: String,
 ) : ConfigurableSource(),
     JsoupExtensions {
+    /** Surchargeable : une source multisrc peut exposer ses animés liés. */
+    open override val supportsRelatedAnime: Boolean = false
 
     override val supportsLatest = true
 
@@ -130,8 +132,6 @@ abstract class Madara(
         if (status == SAnime.UNKNOWN) status = document.selectFirst("div:contains(Status) > div.summary-content")?.text()?.parseStatus() ?: SAnime.UNKNOWN
         if (author.isNullOrBlank()) author = document.selectFirst("div:contains(Studios) > div.summary-content")?.text()
     }
-
-    override suspend fun fetchRelatedAnimeList(anime: SAnime): List<SAnime> = throw UnsupportedOperationException()
 
     // ============================== Episodes ===============================
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = throw UnsupportedOperationException()

@@ -12,10 +12,13 @@ import android.util.Log
 import androidx.annotation.StringRes
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
+import eu.kanade.tachiyomi.animesource.model.AnimeRelation
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
+import eu.kanade.tachiyomi.animesource.model.SAnimeSeasonUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
@@ -29,9 +32,12 @@ import fr.bluecxt.core.model.VideoServer
 import fr.bluecxt.core.preference.CommonPreferences
 import fr.bluecxt.core.tmdb.TmdbMetadata
 import fr.bluecxt.core.tmdb.fetchTmdbMetadata
+import fr.bluecxt.core.utils.EMPTY_MEMO
+import fr.bluecxt.core.utils.ERROR_MEMO
 import fr.bluecxt.core.utils.ExtensionResources
 import fr.bluecxt.core.utils.NeedsRefactor
 import fr.bluecxt.core.utils.addClientHints
+import fr.bluecxt.core.utils.isErrorMemo
 import fr.bluecxt.core.utils.safeHttpCode
 import fr.bluecxt.core.utils.withDefaultHeaders
 import keiyoushi.core.BuildConfig
@@ -42,6 +48,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Dispatcher
@@ -187,6 +194,9 @@ abstract class Source :
 
     // ============================ Utils =============================
 
+    /** `memo` de la vidéo construite : vide, ou marqué en erreur pour que le tri la relègue. */
+    private fun ExtractedSource.memo(): JsonObject = if (isError) ERROR_MEMO else EMPTY_MEMO
+
     fun ExtractedSource.buildFromSource(lang: String?, name: String): Video {
         val sourceQuality = this.quality
         val sourceFrameRate = this.frameRate
@@ -205,7 +215,7 @@ abstract class Source :
             headers = this.headers,
             subtitleTracks = this.subtitleTracks,
             audioTracks = this.audioTracks,
-            internalData = if (this.isError) """{"isError": true}""" else "",
+            memo = this.memo(),
         ).withDefaultHeaders(sourceUrl)
 
         Log.d(SERVER_LOG, "title = ${finalVideo.videoTitle} url = ${finalVideo.videoUrl}")
@@ -375,7 +385,7 @@ abstract class Source :
         val prefQualInt = prefQualStr.toIntOrNull()
 
         return this.sortedWith(
-            compareByDescending<Video> { !it.internalData.contains(""""isError":true""") && !it.internalData.contains(""""isError": true""") }
+            compareByDescending<Video> { !it.memo.isErrorMemo() }
                 .thenByDescending { it.videoTitle.contains(voices, true) }
                 .thenByDescending { it.videoTitle.contains(player, true) }
                 .thenByDescending { video ->
@@ -667,6 +677,69 @@ abstract class Source :
         }
     }
 
+    // ============================ extensions-lib 17 =============================
+
+    /**
+     * Indique si la source sait lister les animés liés à une fiche.
+     *
+     * Volontairement abstrait : chaque source doit choisir explicitement `true` ou `false`. Un
+     * défaut implicite ferait passer un oubli silencieux, alors que l'application n'appelle
+     * [getRelatedAnimeList] que si cette valeur vaut `true`.
+     */
+    abstract override val supportsRelatedAnime: Boolean
+
+    /**
+     * Animés liés, groupés par type de relation (« Saisons », « Films », « Recommandés »…).
+     *
+     * Le défaut vide suffit aux sources qui déclarent [supportsRelatedAnime] à `false` ; une
+     * source qui cherche vraiment n'a qu'à surcharger.
+     */
+    override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> = emptyList()
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * Reprend exactement le chemin historique de l'application — un rafraîchissement des détails
+     * puis un de la liste d'épisodes — en respectant les deux drapeaux : ce qui n'est pas demandé
+     * est renvoyé tel quel, sans requête inutile. Une source qui sait tout lire en une passe
+     * surcharge cette méthode.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        val updatedAnime = if (fetchDetails) getAnimeDetails(anime) else anime
+        val updatedEpisodes = if (fetchEpisodes) getEpisodeList(updatedAnime) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
+    }
+
+    /**
+     * Rafraîchissement combiné des détails et des saisons (API v17), même logique que
+     * [getAnimeEpisodeUpdate].
+     *
+     * @param anime fiche à rafraîchir.
+     * @param seasons saisons déjà connues, renvoyées telles quelles si [fetchSeasons] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchSeasons demande la liste des saisons.
+     */
+    override suspend fun getAnimeSeasonUpdate(
+        anime: SAnime,
+        seasons: List<SAnime>,
+        fetchDetails: Boolean,
+        fetchSeasons: Boolean,
+    ): SAnimeSeasonUpdate {
+        val updatedAnime = if (fetchDetails) getAnimeDetails(anime) else anime
+        val updatedSeasons = if (fetchSeasons) getSeasonList(updatedAnime) else seasons
+        return SAnimeSeasonUpdate(updatedAnime, updatedSeasons)
+    }
+
     // ============================== Mandatory Stubs ==============================
     override suspend fun getAnimeDetails(anime: SAnime): SAnime = anime
     override fun popularAnimeRequest(page: Int): Request = throw UnsupportedOperationException()
@@ -682,7 +755,6 @@ abstract class Source :
     override fun episodeListParse(response: Response): List<SEpisode> = throw UnsupportedOperationException()
     override fun hosterListParse(response: Response): List<Hoster> = throw UnsupportedOperationException()
     override fun videoListParse(response: Response, hoster: Hoster): List<Video> = throw UnsupportedOperationException()
-    open suspend fun fetchRelatedAnimeList(anime: SAnime): List<SAnime> = throw UnsupportedOperationException()
 
     companion object {
         val QUALITY_REGEX = Regex("""(\d+)p""")

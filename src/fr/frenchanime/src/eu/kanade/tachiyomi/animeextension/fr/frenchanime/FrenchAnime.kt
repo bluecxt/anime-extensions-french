@@ -18,6 +18,7 @@ import kotlinx.serialization.json.Json
 import uy.kohesive.injekt.injectLazy
 
 class FrenchAnime : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "French Anime"
     override val defaultBaseUrl = "https://french-anime.com"

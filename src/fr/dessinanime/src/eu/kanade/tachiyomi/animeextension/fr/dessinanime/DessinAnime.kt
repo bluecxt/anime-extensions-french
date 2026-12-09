@@ -30,8 +30,10 @@ import fr.bluecxt.core.model.ContentUnavailableException
 import fr.bluecxt.core.model.ExtractedSource
 import fr.bluecxt.core.model.RateLimitException
 import fr.bluecxt.core.source.ConfigurableSource
+import fr.bluecxt.core.utils.fromMemo
 import fr.bluecxt.core.utils.runCatchingCancellable
 import fr.bluecxt.core.utils.safeRelativePath
+import fr.bluecxt.core.utils.toMemo
 import fr.bluecxt.core.utils.video.PlaylistUtils
 import keiyoushi.core.R
 import keiyoushi.utils.addSwitchPreference
@@ -46,6 +48,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -111,6 +114,7 @@ private val sourceRegex = Regex("""\"label\":\"(?<label>[^"\\]+)\",\"source\":\"
 private val qualityRegex = Regex("""\d+p""")
 
 class DessinAnime : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override fun headersBuilder(): Headers.Builder = super.headersBuilder()
         .set("Referer", "$baseUrl/")
@@ -571,7 +575,7 @@ class DessinAnime : ConfigurableSource() {
             Hoster(
                 hosterName = displayName,
                 hosterUrl = items.first().url,
-                internalData = HosterPayloadDto(items).toJsonString(),
+                memo = Json.toMemo(HosterPayloadDto(items)),
             )
         }
     }
@@ -604,18 +608,8 @@ class DessinAnime : ConfigurableSource() {
     // =============================== Video list ===============================
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val items = runCatching {
-            hoster.internalData.parseAs<HosterPayloadDto>().items
-        }.getOrElse {
-            if (hoster.internalData.contains("#")) {
-                hoster.internalData.split("|").map { part ->
-                    val p = part.split("#")
-                    HosterItemDto(serverName = p.getOrNull(0) ?: "Server", language = p.getOrNull(1) ?: "VF", url = p.getOrNull(2) ?: hoster.hosterUrl)
-                }
-            } else {
-                listOf(HosterItemDto(serverName = hoster.hosterName, url = hoster.hosterUrl, language = "VF"))
-            }
-        }
+        val items = Json.fromMemo<HosterPayloadDto>(hoster.memo)?.items
+            ?: listOf(HosterItemDto(serverName = hoster.hosterName, url = hoster.hosterUrl, language = "VF"))
 
         return items.parallelCatchingFlatMap { item ->
             extractServerVideos(item.url.trim(), item.serverName, item.language)

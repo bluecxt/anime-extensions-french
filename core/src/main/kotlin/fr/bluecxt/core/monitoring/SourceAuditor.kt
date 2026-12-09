@@ -157,12 +157,12 @@ object SourceAuditor {
         baseUrl: String,
         urlPath: String,
         episodeName: String,
-        checkInternalData: Boolean = true,
+        checkMemo: Boolean = true,
         extensionName: String? = null,
         extensionVersion: String? = null,
     ): List<Hoster> {
         val invalidHosters = filter {
-            it.hosterName.isBlank() || (checkInternalData && it.internalData.isBlank())
+            it.hosterName.isBlank() || (checkMemo && it.memo.isEmpty())
         }
         if (invalidHosters.isNotEmpty()) {
             ErrorWebhook.sendWebhook(
@@ -170,7 +170,7 @@ object SourceAuditor {
                 url = "$baseUrl$urlPath",
                 additionalContext = listOf(
                     "Episode: $episodeName",
-                    "Issue: ${invalidHosters.size} hoster(s) have blank hosterName or internalData",
+                    "Issue: ${invalidHosters.size} hoster(s) have blank hosterName or memo",
                 ),
                 extensionName = extensionName,
                 extensionVersion = extensionVersion,

@@ -12,6 +12,10 @@ import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.network.awaitSuccess
+import fr.bluecxt.core.utils.MEMO_KEY_LANG
+import fr.bluecxt.core.utils.fromMemo
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
 import fr.bluecxt.core.utils.runCatchingCancellable
 import keiyoushi.utils.parallelMap
 import keiyoushi.utils.useAsJsoup
@@ -19,7 +23,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
+
+/** Clé `memo` des URLs de lecteurs d'un hoster hérité. */
+private const val MEMO_KEY_URLS = "urls"
 
 // To be removed in July 2027, once libraries have been migrated to JSON URLs.
 
@@ -286,8 +296,8 @@ private fun AnimeSama.legacyPlayersToEpisodes(
 /**
  * Rebuilds the hosters of a legacy episode from the URL lists stored in the library.
  *
- * Each entry embeds its URLs and its language label in `internalData`, in the `json|language`
- * form expected by [getLegacyVideoList].
+ * Each entry embeds its URLs and its language label in its `memo`, in the form expected by
+ * [getLegacyVideoList].
  *
  * @param episode legacy episode whose URL holds the URL lists.
  * @return one [Hoster] per language having at least one player.
@@ -304,7 +314,7 @@ fun AnimeSama.getLegacyHosterList(episode: SEpisode): List<Hoster> {
         val lang = LegacyAnimeSama.LANG_VALUES.getOrElse(i) { "vostfr" }.uppercase()
         Hoster(
             hosterName = lang,
-            internalData = json.encodeToString(playerUrl) + "|" + lang,
+            memo = memoOf(MEMO_KEY_URLS to Json.encodeToJsonElement(playerUrl), MEMO_KEY_LANG to JsonPrimitive(lang)),
         )
     }
 }
@@ -312,19 +322,13 @@ fun AnimeSama.getLegacyHosterList(episode: SEpisode): List<Hoster> {
 /**
  * Resolves the videos of a legacy hoster.
  *
- * @param hoster entry produced by [getLegacyHosterList], holding `json|language`.
+ * @param hoster entry produced by [getLegacyHosterList], holding its URLs and its language.
  * @return the extracted videos, every quality included.
  */
 suspend fun AnimeSama.getLegacyVideoList(hoster: Hoster): List<Video> {
-    val raw = hoster.internalData.takeIf { it.isNotBlank() } ?: return emptyList()
-    val data = raw.split("|")
-    if (data.size < 2) return emptyList()
-    val urls = try {
-        json.decodeFromString<List<String>>(data[0])
-    } catch (_: Exception) {
-        return emptyList()
-    }
-    val lang = data[1]
+    val urls = Json.fromMemo<List<String>>(hoster.memo, MEMO_KEY_URLS) ?: return emptyList()
+    val lang = hoster.memo.memoString(MEMO_KEY_LANG)
+    if (urls.isEmpty() || lang.isEmpty()) return emptyList()
 
     return urls.parallelMap { playerUrl ->
         extractVideos(playerUrl, lang, supportedServers)

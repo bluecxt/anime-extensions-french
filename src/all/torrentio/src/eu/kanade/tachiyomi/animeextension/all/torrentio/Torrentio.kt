@@ -22,6 +22,8 @@ import fr.bluecxt.core.model.ExtractionException
 import fr.bluecxt.core.source.Source
 import fr.bluecxt.core.tmdb.TmdbMetadata
 import fr.bluecxt.core.tmdb.fetchTmdbMetadataById
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -29,11 +31,15 @@ import okhttp3.Response
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+/** Clé `memo` de l'URL ou du hash transmis au hoster Torrentio. */
+private const val MEMO_KEY_URL_OR_HASH = "urlOrHash"
+
 /** Maximum number of actors and API page size. */
 private const val MAX_ACTORS = 4
 private const val PAGE_SIZE = 40
 
 class Torrentio : Source() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "Torrentio (Torrent / Debrid)"
 
@@ -673,11 +679,11 @@ class Torrentio : Source() {
                 stream.url ?: ""
             }
         val title = ((stream.name?.replace("Torrentio\n", "") ?: "") + "\n" + stream.title)
-        return Hoster(hosterName = title, internalData = urlOrHash)
+        return Hoster(hosterName = title, memo = memoOf(MEMO_KEY_URL_OR_HASH, urlOrHash))
     }
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val urlOrHash = hoster.internalData
+        val urlOrHash = hoster.memo.memoString(MEMO_KEY_URL_OR_HASH)
         return listOf(
             Video(
                 videoUrl = urlOrHash,

@@ -60,7 +60,9 @@ import fr.bluecxt.core.tvdb.TvdbMetadata
 import fr.bluecxt.core.tvdb.fetchTvdbMetadata
 import fr.bluecxt.core.tvdb.utils.fetchTvdbForPanel
 import fr.bluecxt.core.utils.JsoupExtensions
+import fr.bluecxt.core.utils.fromMemo
 import fr.bluecxt.core.utils.safeHttpCode
+import fr.bluecxt.core.utils.toMemo
 import keiyoushi.core.R
 import keiyoushi.utils.addSwitchPreference
 import keiyoushi.utils.get
@@ -102,6 +104,7 @@ import kotlin.time.TimeSource
 class AnimeSama :
     ConfigurableSource(),
     JsoupExtensions {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "Anime-Sama"
 
@@ -281,13 +284,6 @@ class AnimeSama :
             .checkAndReportIncompleteness(baseUrl, ::getAnimeUrl, currentName)
     }
 
-    override suspend fun fetchRelatedAnimeList(anime: SAnime): List<SAnime> {
-        val stored = anime.storedMedia() ?: return emptyList()
-        val document = pages.load(SitePaths.hubPath(stored.url)) ?: return emptyList()
-        val earlyFetch = useEarlyFetch
-        return CataloguePage.entries(document).parallelMap { card -> card.toAnime(earlyFetch) }
-    }
-
     // ============================== Seasons ===============================
 
     override suspend fun getSeasonList(anime: SAnime): List<SAnime> {
@@ -374,7 +370,7 @@ class AnimeSama :
             .map { (language, links) ->
                 Hoster(
                     hosterName = language.uppercase(),
-                    internalData = LinkSet(stored.seasonPath, links).toJsonString(json),
+                    memo = json.toMemo(LinkSet(stored.seasonPath, links)),
                 )
             }
             .sortHosters()
@@ -414,7 +410,7 @@ class AnimeSama :
             .map { (language, languageLinks) ->
                 Hoster(
                     hosterName = language.uppercase(),
-                    internalData = LinkSet(key.seasonPath, languageLinks).toJsonString(json),
+                    memo = json.toMemo(LinkSet(key.seasonPath, languageLinks)),
                 )
             }
             .sortHosters()
@@ -439,9 +435,7 @@ class AnimeSama :
     // ============================== Videos ===============================
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val stored = hoster.internalData.toLinkSet(json)
-            ?: hoster.internalData.toStoredPlayers(json)
-            ?: return getLegacyVideoList(hoster)
+        val stored = json.fromMemo<LinkSet>(hoster.memo) ?: return getLegacyVideoList(hoster)
 
         val videos = stored.links
             .parallelMap { link ->

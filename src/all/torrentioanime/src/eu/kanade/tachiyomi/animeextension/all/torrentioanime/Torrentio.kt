@@ -23,6 +23,8 @@ import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.awaitSuccess
 import fr.bluecxt.core.model.ExtractionException
 import fr.bluecxt.core.source.Source
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
 import keiyoushi.utils.bodyString
 import keiyoushi.utils.tryParse
 import kotlinx.serialization.encodeToString
@@ -38,10 +40,14 @@ import org.jsoup.Jsoup
 import java.text.SimpleDateFormat
 import java.util.Locale
 
+/** Clé `memo` de l'URL ou du hash transmis au hoster Torrentio. */
+private const val MEMO_KEY_URL_OR_HASH = "urlOrHash"
+
 /** Taille de page demandée à AniList. */
 private const val DEFAULT_PAGE_SIZE = 30
 
 class Torrentio : Source() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "Torrentio Anime (Torrent / Debrid)"
 
@@ -403,7 +409,7 @@ class Torrentio : Source() {
         return streamList.streams?.map { stream ->
             val urlOrHash = streamUrlOrHash(stream, animeTrackers, debridProvider)
             val title = ((stream.name?.replace("Torrentio\n", "") ?: "") + "\n" + stream.title)
-            Hoster(hosterName = title, internalData = urlOrHash)
+            Hoster(hosterName = title, memo = memoOf(MEMO_KEY_URL_OR_HASH, urlOrHash))
         }.orEmpty()
     }
 
@@ -481,7 +487,7 @@ class Torrentio : Source() {
     }
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val urlOrHash = hoster.internalData
+        val urlOrHash = hoster.memo.memoString(MEMO_KEY_URL_OR_HASH)
         return listOf(
             Video(
                 videoUrl = urlOrHash,

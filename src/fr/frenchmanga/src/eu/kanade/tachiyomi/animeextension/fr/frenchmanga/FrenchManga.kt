@@ -40,6 +40,7 @@ open class FrenchManga(
     override val name: String = "French-Manga",
     protected open val prefUrlDefault: String = "https://w16.french-manga.net",
 ) : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val defaultBaseUrl = prefUrlDefault
 

@@ -14,7 +14,10 @@ import eu.kanade.tachiyomi.animesource.model.Video
 import fr.bluecxt.core.extractors.GoogleDriveExtractor
 import fr.bluecxt.core.source.ConfigurableSource
 import fr.bluecxt.core.tvdb.fetchTvdbMetadata
+import fr.bluecxt.core.utils.MEMO_KEY_TYPE
 import fr.bluecxt.core.utils.megabytes
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
 import keiyoushi.utils.get
 import keiyoushi.utils.parseAs
 import okhttp3.Cache
@@ -30,6 +33,7 @@ private val MAX_CACHE_SIZE = 10.megabytes
 private val MAX_CACHE_TIME = 30.minutes
 
 class LesPoroiniens : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "Les Poroïniens"
 
@@ -93,12 +97,12 @@ class LesPoroiniens : ConfigurableSource() {
             Hoster(
                 hosterUrl = episodeData.id,
                 hosterName = episodeData.type.replaceFirstChar { it.uppercase() },
-                internalData = episodeData.type,
+                memo = memoOf(MEMO_KEY_TYPE, episodeData.type),
             ),
         )
     }
 
-    override suspend fun getVideoList(hoster: Hoster): List<Video> = if (hoster.internalData == "gdrive") {
+    override suspend fun getVideoList(hoster: Hoster): List<Video> = if (hoster.memo.memoString(MEMO_KEY_TYPE) == "gdrive") {
         GoogleDriveExtractor(client).videosFromUrl(hoster.hosterUrl)
             .map { it.buildFromSource(lang = null, hoster.hosterName) }
     } else {

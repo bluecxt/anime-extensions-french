@@ -35,6 +35,7 @@ private const val SEASON_SENTINEL_MOVIE = -2.0
 private const val SEASON_SENTINEL_OVA = -3.0
 
 class AnimoFlix : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "AnimoFlix"
 

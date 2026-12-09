@@ -13,6 +13,9 @@ import fr.bluecxt.core.extractors.WaveplayerExtractor
 import fr.bluecxt.core.monitoring.ErrorWebhook.sendWebhook
 import fr.bluecxt.core.source.ConfigurableSource
 import fr.bluecxt.core.tmdb.fetchTmdbMetadata
+import fr.bluecxt.core.utils.MEMO_KEY_URL
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
 import fr.bluecxt.core.utils.runCatchingCancellable
 import keiyoushi.utils.get
 import keiyoushi.utils.parseAs
@@ -21,6 +24,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 
 class WaveAnime : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "WaveAnime"
 
@@ -197,12 +201,14 @@ class WaveAnime : ConfigurableSource() {
     }
 
     // ============================ Video Links =============================
-    override suspend fun getHosterList(episode: SEpisode): List<Hoster> = listOf(Hoster(hosterName = "WavePlayer (DASH)", internalData = episode.url))
+    override suspend fun getHosterList(episode: SEpisode): List<Hoster> = listOf(Hoster(hosterName = "WavePlayer (DASH)", memo = memoOf(MEMO_KEY_URL, episode.url)))
 
     private val waveplayerExtractor by lazy { WaveplayerExtractor(client, headers) }
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val episodeId = hoster.internalData.trim('/').substringAfterLast("/").substringBefore(".mpd")
+        val storedUrl = hoster.memo.memoString(MEMO_KEY_URL)
+        if (storedUrl.isEmpty()) return emptyList()
+        val episodeId = storedUrl.trim('/').substringAfterLast("/").substringBefore(".mpd")
         val masterUrl = "$baseUrl/playback/$episodeId/manifest.mpd"
 
         val tracks = fetchSubtitles(episodeId)

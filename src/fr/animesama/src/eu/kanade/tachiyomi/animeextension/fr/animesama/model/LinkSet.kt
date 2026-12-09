@@ -44,7 +44,7 @@ internal data class StoredPlayer(
 )
 
 /**
- * A group of links sharing one season page, stored in `internalData` of an [Hoster].
+ * A group of links sharing one season page, stored in the `memo` of an [Hoster].
  *
  * @property seasonPath season root the links were read from, needed to renew an expired token.
  * @property links links exposed by the hoster.

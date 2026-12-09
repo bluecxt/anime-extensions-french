@@ -5,8 +5,10 @@ package eu.kanade.tachiyomi.animeextension.fr.dessinanime.dto
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import fr.bluecxt.core.utils.toMemo
 import keiyoushi.utils.toJsonString
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 @Serializable
 data class SearchItemDto(
@@ -143,7 +145,7 @@ data class PlayerItemDto(
         return Hoster(
             hosterName = displayName,
             hosterUrl = url,
-            internalData = payload.toJsonString(),
+            memo = Json.toMemo(payload),
         )
     }
 }

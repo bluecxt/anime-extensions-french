@@ -22,14 +22,17 @@ import fr.bluecxt.core.MOVIXANIME_LOG
 import fr.bluecxt.core.tmdb.TmdbMetadata
 import fr.bluecxt.core.tmdb.fetchTmdbMetadata
 import fr.bluecxt.core.tmdb.filterSmartMetadata
+import fr.bluecxt.core.utils.fromMemo
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
 import keiyoushi.core.BuildConfig
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.Response
 import java.net.URLEncoder
 import java.util.concurrent.CancellationException
-
-/** Position du segment épisode dans l'URL. */
-private const val EPISODE_SEGMENT_INDEX = 4
 
 /** Indicateurs dérivés du nom de saison (numéro TMDB, film, OAV). */
 private data class SeasonKind(
@@ -61,6 +64,7 @@ private data class EpisodeTmdbCoordinates(
 )
 
 class MovixAnime : BaseMovix("Movix Anime") {
+    override val supportsRelatedAnime: Boolean = false
 
     private val animeCache = mutableMapOf<String, AnimeItem>()
 
@@ -596,7 +600,10 @@ class MovixAnime : BaseMovix("Movix Anime") {
             endpoints.add(
                 Hoster(
                     hosterName = link.language.uppercase(),
-                    internalData = json.encodeToString(link.players) + "|" + link.language.uppercase(),
+                    memo = memoOf(
+                        MEMO_KEY_PLAYERS to Json.encodeToJsonElement(link.players),
+                        MEMO_KEY_LANG to JsonPrimitive(link.language.uppercase()),
+                    ),
                 ),
             )
         }
@@ -617,13 +624,13 @@ class MovixAnime : BaseMovix("Movix Anime") {
     }
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
         Log.d(MOVIXANIME_LOG, "getVideoList START for hoster: ${hoster.hosterName}")
-        val data = hoster.internalData.split("|")
 
-        // 1. Native API Link
-        if (data[0].startsWith("[")) {
-            val players = json.decodeFromString<List<String>>(data[0])
+        // 1. Lien natif de la fiche : la liste de lecteurs voyage dans le `memo`.
+        val nativePlayers = Json.fromMemo<List<String>>(hoster.memo, MEMO_KEY_PLAYERS)
+        if (nativePlayers != null) {
+            val players = nativePlayers
             Log.d(MOVIXANIME_LOG, "Raw players list: $players")
-            val langLabel = data[1]
+            val langLabel = hoster.memo.memoString(MEMO_KEY_LANG)
 
             return players.parallelMap { playerUrl ->
                 try {
@@ -640,11 +647,12 @@ class MovixAnime : BaseMovix("Movix Anime") {
             }
         }
 
-        // 2. Movix Endpoint Link
-        val apiPath = data[0]
+        // 2. Lien d'endpoint Movix
+        val apiPath = hoster.memo.memoString(MEMO_KEY_API_PATH)
+        if (apiPath.isEmpty()) return emptyList()
         val targetUrl = "$apiUrl/api/$apiPath"
-        val type = data.getOrNull(1) ?: "movie"
-        val episode = data.getOrNull(EPISODE_SEGMENT_INDEX)
+        val type = hoster.memo.memoString(MEMO_KEY_TYPE).ifEmpty { "movie" }
+        val episode = hoster.memo.memoString(MEMO_KEY_EPISODE).ifEmpty { null }
         val brand = hoster.hosterName
 
         Log.d(MOVIXANIME_LOG, "[$brand] → $targetUrl")

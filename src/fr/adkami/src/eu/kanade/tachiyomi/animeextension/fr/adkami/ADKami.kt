@@ -35,6 +35,7 @@ private const val MAX_PATH_PARTS = 3
 private const val SLUG_XOR_SECRET = 175
 
 class ADKami : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "ADKami"
     override val lang = "fr"

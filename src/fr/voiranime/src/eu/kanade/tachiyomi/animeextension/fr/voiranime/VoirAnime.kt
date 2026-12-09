@@ -14,17 +14,28 @@ import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.awaitSuccess
 import fr.bluecxt.core.source.ConfigurableSource
 import fr.bluecxt.core.tmdb.fetchTmdbMetadata
+import fr.bluecxt.core.utils.MEMO_KEY_LANG
+import fr.bluecxt.core.utils.fromMemo
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
 import fr.bluecxt.core.utils.safeRelativePath
 import keiyoushi.utils.parallelCatchingFlatMap
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.useAsJsoup
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
+
+/** Clé `memo` des URLs de lecteurs lues pour une langue. */
+private const val MEMO_KEY_URLS = "urls"
 
 private val LANGUAGE_REGEX = Regex("""\b(VOSTFR|VF|VA|VO)\b""", RegexOption.IGNORE_CASE)
 
 class VoirAnime : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "VoirAnime"
     override val defaultBaseUrl = "https://voiranime.rip"
@@ -207,7 +218,11 @@ class VoirAnime : ConfigurableSource() {
             if (urls.isEmpty()) {
                 null
             } else {
-                Hoster(hosterName = lang, hosterUrl = urls.first(), internalData = "$lang|${urls.toJsonString()}")
+                Hoster(
+                    hosterName = lang,
+                    hosterUrl = urls.first(),
+                    memo = memoOf(MEMO_KEY_LANG to JsonPrimitive(lang), MEMO_KEY_URLS to Json.encodeToJsonElement(urls)),
+                )
             }
         }
         if (fromDom.isNotEmpty()) return fromDom.sortHosters()
@@ -230,22 +245,22 @@ class VoirAnime : ConfigurableSource() {
 
             if (urls.isNotEmpty()) {
                 val lang = langKey.uppercase()
-                hosters.add(Hoster(hosterName = lang, hosterUrl = urls.first(), internalData = "$lang|${urls.toJsonString()}"))
+                hosters.add(
+                    Hoster(
+                        hosterName = lang,
+                        hosterUrl = urls.first(),
+                        memo = memoOf(MEMO_KEY_LANG to JsonPrimitive(lang), MEMO_KEY_URLS to Json.encodeToJsonElement(urls)),
+                    ),
+                )
             }
         }
         return hosters.sortHosters()
     }
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val data = hoster.internalData.split("|", limit = 2)
-        val lang = data.getOrNull(0)?.uppercase() ?: "VOSTFR"
-        val payload = data.getOrNull(1) ?: return emptyList()
-
-        val urls = runCatching {
-            payload.parseAs<List<String>>()
-        }.getOrElse {
-            if (payload.startsWith("http")) listOf(payload) else emptyList()
-        }
+        val lang = hoster.memo.memoString(MEMO_KEY_LANG).uppercase().ifEmpty { "VOSTFR" }
+        val urls = Json.fromMemo<List<String>>(hoster.memo, MEMO_KEY_URLS).orEmpty()
+        if (urls.isEmpty()) return emptyList()
 
         return urls.parallelCatchingFlatMap { playerUrl ->
             extractVideos(playerUrl, lang, supportedServers)

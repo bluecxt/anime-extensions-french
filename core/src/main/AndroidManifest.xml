@@ -7,6 +7,8 @@
 
         <meta-data android:name="tachiyomi.animeextension.class" android:value="${extClass}" />
         <meta-data android:name="tachiyomi.animeextension.nsfw" android:value="${nsfw}" />
+        <!-- extensions-lib major version, read as an int by Animiru (aniyomix) and AniZen. -->
+        <meta-data android:name="aniyomix.extensionLib" android:value="17" />
 
     </application>
 

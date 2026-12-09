@@ -22,10 +22,17 @@ import okhttp3.Request
 import okhttp3.Response
 import org.jsoup.Jsoup
 import java.util.concurrent.TimeUnit
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
+
+/** Clé `memo` du scénario de test à jouer. */
+private const val MEMO_KEY_KEY = "key"
 
 class ExtensionTest :
     ConfigurableSource(),
     JsoupExtensions {
+    override val supportsRelatedAnime: Boolean = false
+
     override val name = "Extension-Test"
     override val defaultBaseUrl = "https://example.com"
     override val supportedServers = listOf(
@@ -205,7 +212,7 @@ class ExtensionTest :
             return listOf(
                 Hoster(
                     hosterName = "⚡ Déclencher l'erreur : $errorKey",
-                    internalData = errorKey,
+                    memo = memoOf(MEMO_KEY_KEY, errorKey),
                     lazy = false,
                 ),
             )
@@ -215,32 +222,33 @@ class ExtensionTest :
         return listOf(
             Hoster(
                 hosterName = "Serveur Rapide (Sibnet)",
-                internalData = "fast",
+                memo = memoOf(MEMO_KEY_KEY, "fast"),
                 lazy = isLazy,
             ),
             Hoster(
                 hosterName = "Serveur Lent 1 (DoodStream - 3s delay)",
-                internalData = "slow_1",
+                memo = memoOf(MEMO_KEY_KEY, "slow_1"),
                 lazy = isLazy,
             ),
             Hoster(
                 hosterName = "Serveur Lent 2 (Voe - 4s delay)",
-                internalData = "slow_2",
+                memo = memoOf(MEMO_KEY_KEY, "slow_2"),
                 lazy = isLazy,
             ),
             Hoster(
                 hosterName = "Serveur Très Lent (Filemoon - 6s delay)",
-                internalData = "slow_3",
+                memo = memoOf(MEMO_KEY_KEY, "slow_3"),
                 lazy = isLazy,
             ),
         )
     }
 
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        Log.d("ExtensionTest", "getVideoList appelé pour : ${hoster.hosterName} (internalData=${hoster.internalData})")
+        val key = hoster.memo.memoString(MEMO_KEY_KEY)
+        Log.d("ExtensionTest", "getVideoList appelé pour : ${hoster.hosterName} (scénario=$key)")
 
         // Traitement des tests d'observabilité / erreurs
-        val errorResult = when (hoster.internalData) {
+        val errorResult = when (key) {
             "http-500" -> triggerHttp500()
             "http-403" -> triggerHttp403()
             "dns-failure" -> triggerDnsFailure()
@@ -254,12 +262,12 @@ class ExtensionTest :
         }
 
         if (errorResult != null) {
-            Log.i("ExtensionTest", "Résultat test erreur [${hoster.internalData}] : $errorResult")
+            Log.i("ExtensionTest", "Résultat test erreur [$key] : $errorResult")
             error("✅ $errorResult")
         }
 
         // Simulation de délais réseau pour tests extracteurs
-        when (hoster.internalData) {
+        when (key) {
             "fast" -> {
                 kotlinx.coroutines.delay(300)
                 return listOf(Video(videoUrl = "https://example.com/fast.mp4", videoTitle = "Sibnet 720p (300ms)"))

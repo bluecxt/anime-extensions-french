@@ -17,16 +17,29 @@ import fr.bluecxt.core.HUB_SEASON_NUMBER
 import fr.bluecxt.core.source.ConfigurableSource
 import fr.bluecxt.core.tmdb.TmdbMetadata
 import fr.bluecxt.core.tmdb.fetchTmdbMetadata
+import fr.bluecxt.core.utils.MEMO_KEY_LANG
+import fr.bluecxt.core.utils.memoInt
+import fr.bluecxt.core.utils.memoString
 import fr.bluecxt.core.utils.parallelCatchingCancellableFlatMap
+import fr.bluecxt.core.utils.stringMemo
 import keiyoushi.utils.parseAs
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import uy.kohesive.injekt.injectLazy
 
+/** Clé `memo` de l'identifiant d'animé du catalogue FrAnime. */
+private const val MEMO_KEY_ANIME_ID = "animeId"
+
+/** Clé `memo` de l'index de saison, base zéro. */
+private const val MEMO_KEY_SEASON_INDEX = "seasonIndex"
+
+/** Clé `memo` de l'index d'épisode, base zéro. */
+private const val MEMO_KEY_EPISODE_INDEX = "episodeIndex"
+
 /** Heuristiques de recherche et de matching de FrAnime. */
 private const val MAX_YEAR_DISTANCE = 30
-private const val LANG_PART_INDEX = 3
 private const val WORD_MATCH_WEIGHT = 90
 private const val DISTANCE_SIMILARITY_WEIGHT = 80
 private const val PAGES_CHUNK_SIZE = 20
@@ -34,6 +47,7 @@ private const val XOR_KEY_MAX = 255
 private const val HEX_RADIX = 16
 
 class FrAnime : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "FrAnime"
 
@@ -406,7 +420,7 @@ class FrAnime : ConfigurableSource() {
             hosters.add(
                 Hoster(
                     hosterName = "VOSTFR",
-                    internalData = "${animeData.id}|${seasonNumber - 1}|${episodeNumber - 1}|vo",
+                    memo = hosterMemo(animeData.id.toString(), seasonNumber - 1, episodeNumber - 1, "vo"),
                 ),
             )
         }
@@ -414,19 +428,33 @@ class FrAnime : ConfigurableSource() {
             hosters.add(
                 Hoster(
                     hosterName = "VF",
-                    internalData = "${animeData.id}|${seasonNumber - 1}|${episodeNumber - 1}|vf",
+                    memo = hosterMemo(animeData.id.toString(), seasonNumber - 1, episodeNumber - 1, "vf"),
                 ),
             )
         }
         return hosters
     }
 
+    /**
+     * `memo` d'un hoster : de quoi retrouver l'épisode dans le catalogue local, et sa langue.
+     *
+     * @param animeId identifiant de l'animé dans le catalogue.
+     * @param seasonIdx index de saison, base zéro.
+     * @param episodeIdx index d'épisode, base zéro.
+     * @param lang `vo` ou `vf`.
+     */
+    private fun hosterMemo(animeId: String, seasonIdx: Int, episodeIdx: Int, lang: String): JsonObject = stringMemo(
+        MEMO_KEY_ANIME_ID to animeId,
+        MEMO_KEY_SEASON_INDEX to seasonIdx.toString(),
+        MEMO_KEY_EPISODE_INDEX to episodeIdx.toString(),
+        MEMO_KEY_LANG to lang,
+    )
+
     override suspend fun getVideoList(hoster: Hoster): List<Video> {
-        val data = hoster.internalData.split("|")
-        val animeId = data[0]
-        val seasonIdx = data[1].toInt()
-        val episodeIdx = data[2].toInt()
-        val lang = data[LANG_PART_INDEX]
+        val animeId = hoster.memo.memoString(MEMO_KEY_ANIME_ID).takeIf { it.isNotEmpty() } ?: return emptyList()
+        val seasonIdx = hoster.memo.memoInt(MEMO_KEY_SEASON_INDEX)
+        val episodeIdx = hoster.memo.memoInt(MEMO_KEY_EPISODE_INDEX)
+        val lang = hoster.memo.memoString(MEMO_KEY_LANG)
 
         val animeData = database.firstOrNull { it.id.toString() == animeId } ?: error("Anime introuvable")
         val episodeData = animeData.seasons[seasonIdx].episodes[episodeIdx]

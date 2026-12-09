@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.animeextension.fr.animeultime.dto.Track
 import eu.kanade.tachiyomi.animeextension.fr.animeultime.dto.UrlContent
 import eu.kanade.tachiyomi.animeextension.fr.animeultime.dto.VideoPlayerResponse
 import eu.kanade.tachiyomi.animeextension.fr.animeultime.dto.decodeFromStringFixed
+import eu.kanade.tachiyomi.animeextension.fr.animeultime.dto.fixEncoding
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
@@ -22,6 +23,8 @@ import fr.bluecxt.core.ANIMEULTIME_LOG
 import fr.bluecxt.core.model.ExtractedSource
 import fr.bluecxt.core.model.VoiceLanguage
 import fr.bluecxt.core.source.ConfigurableSource
+import fr.bluecxt.core.utils.memoOf
+import fr.bluecxt.core.utils.memoString
 import fr.bluecxt.core.utils.safeRelativePath
 import keiyoushi.utils.get
 import keiyoushi.utils.parallelFlatMap
@@ -30,14 +33,20 @@ import keiyoushi.utils.parallelMapNotNull
 import keiyoushi.utils.post
 import keiyoushi.utils.useAsJsoup
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 import okhttp3.FormBody
 import okhttp3.Headers
 import org.jsoup.Jsoup.parse
+
+/** Clé `memo` de l'identifiant de piste d'un album. */
+private const val MEMO_KEY_TRACK = "track"
 
 private const val ITEMS_PER_PAGE = 100
 private const val CACHE_EXPIRATION = 24 * 60 * 60 * 1000L
 
 class AnimeUltime : ConfigurableSource() {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "Anime-Ultime"
     override val defaultBaseUrl: String = "https://v5.anime-ultime.net"
@@ -266,7 +275,7 @@ class AnimeUltime : ConfigurableSource() {
     private suspend fun getHosterListAlbum(episode: SEpisode): List<Hoster> = listOf(
         Hoster(
             hosterName = "track",
-            internalData = episode.url.substringAfter("#"),
+            memo = memoOf(MEMO_KEY_TRACK, episode.url.substringAfter("#")),
         ),
     )
 
@@ -296,7 +305,7 @@ class AnimeUltime : ConfigurableSource() {
 
             Hoster(
                 hosterName = if (!fansub.isNullOrBlank()) fansub else "Unknown",
-                internalData = responseBody,
+                memo = json.parseToJsonElement(responseBody).fixEncoding().jsonObject,
             )
         }
     }
@@ -312,7 +321,7 @@ class AnimeUltime : ConfigurableSource() {
         )
 
     private suspend fun getVideoListAlbum(hoster: Hoster): List<Video> {
-        val track = json.decodeFromStringFixed<Track>(hoster.internalData)
+        val track = json.decodeFromJsonElement<Track>(hoster.memo)
         return listOf(
             Video(
                 videoUrl = track.url,
@@ -324,7 +333,7 @@ class AnimeUltime : ConfigurableSource() {
 
     private suspend fun getVideoListVideo(hoster: Hoster): List<Video> {
         val fansub = hoster.hosterName
-        val data = json.decodeFromStringFixed<VideoPlayerResponse>(hoster.internalData)
+        val data = json.decodeFromJsonElement<VideoPlayerResponse>(hoster.memo)
 
         val mp4Url = data.videoData.mp4?.url ?: ""
         Log.d(ANIMEULTIME_LOG, "url = $mp4Url")

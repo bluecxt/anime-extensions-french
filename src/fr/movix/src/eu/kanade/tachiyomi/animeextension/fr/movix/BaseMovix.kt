@@ -21,10 +21,33 @@ import fr.bluecxt.core.model.VoiceLanguage.VOSTFR
 import fr.bluecxt.core.preference.CommonPreferences
 import fr.bluecxt.core.source.ConfigurableSource
 import fr.bluecxt.core.utils.addClientHints
+import fr.bluecxt.core.utils.memoOf
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import uy.kohesive.injekt.injectLazy
+
+/** Clé `memo` du chemin d'API à interroger. */
+internal const val MEMO_KEY_API_PATH = "apiPath"
+
+/** Clé `memo` du type de média (`movie` ou `tv`). */
+internal const val MEMO_KEY_TYPE = "type"
+
+/** Clé `memo` de l'identifiant TMDB. */
+internal const val MEMO_KEY_TMDB_ID = "tmdbId"
+
+/** Clé `memo` de la saison demandée, vide hors série. */
+internal const val MEMO_KEY_SEASON = "season"
+
+/** Clé `memo` de l'épisode demandé, vide hors série. */
+internal const val MEMO_KEY_EPISODE = "episode"
+
+/** Clé `memo` de la liste de lecteurs natifs d'une fiche. */
+internal const val MEMO_KEY_PLAYERS = "players"
+
+/** Clé `memo` de la langue d'un hoster natif. */
+internal const val MEMO_KEY_LANG = "lang"
 
 private val MOVIX_REDIRECT_REGEX = Regex("""La seule adresse active de Movix est <a href="(https://[^"]+)"""")
 
@@ -91,6 +114,30 @@ abstract class BaseMovix(override val name: String) : ConfigurableSource() {
         const val PREFIX_SEARCH = "id:"
     }
 
+    /**
+     * Construit un hoster Movix.
+     *
+     * Le `memo` porte le chemin d'API et le contexte de lecture (type, TMDB, saison, épisode) :
+     * c'est tout ce que [getVideoList] a besoin de savoir, sans re-découper une chaîne.
+     *
+     * @param name nom affiché du hoster.
+     * @param apiPath chemin relatif de l'API à interroger.
+     * @param type `movie` ou `tv`.
+     * @param tmdbId identifiant TMDB du média.
+     * @param season saison demandée, `null` hors série.
+     * @param ep épisode demandé, `null` hors série.
+     */
+    private fun movixHoster(name: String, apiPath: String, type: String, tmdbId: String, season: String?, ep: String?): Hoster = Hoster(
+        hosterName = name,
+        memo = memoOf(
+            MEMO_KEY_API_PATH to JsonPrimitive(apiPath),
+            MEMO_KEY_TYPE to JsonPrimitive(type),
+            MEMO_KEY_TMDB_ID to JsonPrimitive(tmdbId),
+            MEMO_KEY_SEASON to JsonPrimitive(season.orEmpty()),
+            MEMO_KEY_EPISODE to JsonPrimitive(ep.orEmpty()),
+        ),
+    )
+
     protected fun buildMovixHosters(
         type: String,
         tmdbId: String,
@@ -99,27 +146,27 @@ abstract class BaseMovix(override val name: String) : ConfigurableSource() {
     ): List<Hoster> {
         val query = if (type == "tv" && season != null && ep != null) "?season=$season&episode=$ep" else ""
         return buildList {
-            add(Hoster(hosterName = "Movix", internalData = "links/$type/$tmdbId$query|$type|$tmdbId|$season|$ep"))
-            add(Hoster(hosterName = "MovixTmdb", internalData = "tmdb/$type/$tmdbId$query|$type|$tmdbId|$season|$ep"))
-            add(Hoster(hosterName = "IMDB", internalData = "imdb/$type/$tmdbId|$type|$tmdbId|$season|$ep"))
+            add(movixHoster("Movix", "links/$type/$tmdbId$query", type, tmdbId, season, ep))
+            add(movixHoster("MovixTmdb", "tmdb/$type/$tmdbId$query", type, tmdbId, season, ep))
+            add(movixHoster("IMDB", "imdb/$type/$tmdbId", type, tmdbId, season, ep))
             if (type == "movie") {
-                add(Hoster(hosterName = "FStream", internalData = "fstream/$type/$tmdbId|$type|$tmdbId|$season|$ep"))
-                add(Hoster(hosterName = "Wiflix", internalData = "wiflix/$type/$tmdbId|$type|$tmdbId|$season|$ep"))
-                add(Hoster(hosterName = "Cpasmal", internalData = "cpasmal/$type/$tmdbId|$type|$tmdbId|$season|$ep"))
+                add(movixHoster("FStream", "fstream/$type/$tmdbId", type, tmdbId, season, ep))
+                add(movixHoster("Wiflix", "wiflix/$type/$tmdbId", type, tmdbId, season, ep))
+                add(movixHoster("Cpasmal", "cpasmal/$type/$tmdbId", type, tmdbId, season, ep))
             } else {
-                add(Hoster(hosterName = "FStream", internalData = "fstream/$type/$tmdbId/season/$season|$type|$tmdbId|$season|$ep"))
-                add(Hoster(hosterName = "Wiflix", internalData = "wiflix/$type/$tmdbId/$season|$type|$tmdbId|$season|$ep"))
-                add(Hoster(hosterName = "Cpasmal", internalData = "cpasmal/$type/$tmdbId/$season/$ep|$type|$tmdbId|$season|$ep"))
-                add(Hoster(hosterName = "Drama", internalData = "drama/$type/$tmdbId$query|$type|$tmdbId|$season|$ep"))
+                add(movixHoster("FStream", "fstream/$type/$tmdbId/season/$season", type, tmdbId, season, ep))
+                add(movixHoster("Wiflix", "wiflix/$type/$tmdbId/$season", type, tmdbId, season, ep))
+                add(movixHoster("Cpasmal", "cpasmal/$type/$tmdbId/$season/$ep", type, tmdbId, season, ep))
+                add(movixHoster("Drama", "drama/$type/$tmdbId$query", type, tmdbId, season, ep))
             }
             add(
-                Hoster(
-                    hosterName = "Purstream",
-                    internalData = if (type == "movie") {
-                        "purstream/movie/$tmdbId/stream|$type|$tmdbId|$season|$ep"
-                    } else {
-                        "purstream/tv/$tmdbId/stream$query|$type|$tmdbId|$season|$ep"
-                    },
+                movixHoster(
+                    "Purstream",
+                    if (type == "movie") "purstream/movie/$tmdbId/stream" else "purstream/tv/$tmdbId/stream$query",
+                    type,
+                    tmdbId,
+                    season,
+                    ep,
                 ),
             )
         }

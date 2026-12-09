@@ -66,6 +66,7 @@ private val REGEX_GETXFIELD = Regex("""getxfield\s*\(\s*this\s*,\s*['"]([^'"]+)[
 class PapaDuStream :
     ConfigurableSource(),
     JsoupExtensions {
+    override val supportsRelatedAnime: Boolean = false
 
     override val name = "PapaDuStream"
     override val defaultBaseUrl = "https://papadustreami.skin"
@@ -336,8 +337,6 @@ class PapaDuStream :
         val posterAbs = document.selectFirst(".fposter, .full_content-poster, .poster, .img-box-full")?.extractAbsoluteImgUrl()
         return tvdbMetadata?.seasonPosterUrl ?: tvdbMetadata?.mainPosterUrl ?: posterAbs ?: fallbackThumbnail
     }
-
-    override suspend fun fetchRelatedAnimeList(anime: SAnime): List<SAnime> = emptyList()
 
     // ============================== Season ===============================
     private data class PapaSeason(val title: String, val url: String, val num: Int, val poster: String?)
