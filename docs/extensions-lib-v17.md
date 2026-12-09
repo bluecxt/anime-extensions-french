@@ -16,15 +16,15 @@
 
 | App | Version lue où | Versions acceptées | Comportement |
 |---|---|---|---|
-| **Animiru** (`animiruorg/Animiru`) | `aniyomix.extensionLib` dans le manifeste, sinon le **majeur du `versionName`** | **14, 16, 17** | **stricte** : dans sa `source-api`, `supportsRelatedAnime` et `getRelatedAnimeList` sont **abstraits** (pas de défaut qui jette) → une source qui ne les implémente pas **ne compile pas**. `getAnimeEpisodeUpdate`/`getAnimeSeasonUpdate` bridge **en parallèle** vers les méthodes dépréciées. `getVideoThumbnails`/`getImageTile`/`createHttpServer` ont des défauts sûrs (`null`). `Video`/`Hoster` gardent `internalData` + un constructeur legacy `HIDDEN`. |
-| **AniZen** (`salmanbappi/AniZen`) | idem | 14/16/17 | **souple** : stubs qui jettent, bridge vers les méthodes dépréciées, et `supportsRelatedAnime` avec un défaut qui jette (compilation possible sans implémentation). Shims de compat ext-lib 16. |
-| **Anikku** (`komikku-app/anikku`) | majeur du `versionName` | **12 → 16** | **refuse 17** (`UnsupportedLibVersion`) → gate de release. |
+| **Animiru** (`animiruorg/Animiru`, commit `e2639f3`) | `aniyomix.extensionLib` dans le manifeste, sinon le **majeur du `versionName`** | **14, 16, 17** (`SUPPORTED_LIB_VERSIONS`) | **stricte** : `supportsRelatedAnime` est **abstrait** partout (absent de `AnimeHttpSource`/`AnimeCatalogueSource` → toute source doit l'implémenter, sinon **ça ne compile pas**) ; `getRelatedAnimeList` a un défaut qui jette `Exception("Stub!")` (`AnimeCatalogueSource:61`), donc ça compile mais ça casse à l'appel si on déclare `supportsRelatedAnime = true` sans l'implémenter. `getAnimeEpisodeUpdate`/`getAnimeSeasonUpdate` bridge **en parallèle** (`supervisorScope` + `async`) vers les méthodes dépréciées. `getVideoThumbnails` et `createHttpServer` ont des défauts sûrs (`null`), `getImageTile` a un **vrai décodage par défaut** (`BitmapFactory` + headers). `Video`/`Hoster` gardent `internalData` + un constructeur legacy `HIDDEN`. |
+| **AniZen** (`salmanbappi/AniZen`, v0.6.3 = commit `9af2dd2c`) | `aniyomix.extensionLib`, sinon `tachiyomix.extensionLib`, sinon majeur du `versionName` | **12 → 17** (`LIB_VERSION_MIN`/`MAX`) | **souple** : stubs qui jettent, bridge vers les méthodes dépréciées, `supportsRelatedAnime` avec un défaut qui jette (compilation possible sans implémentation). Shims de compat ext-lib 16. |
+| **Anikku** (`komikku-app/anikku`) | majeur du `versionName` | **12 → 16** (`LIB_VERSION_MIN`/`MAX`) | **refuse 17** (`UnsupportedLibVersion`) → gate de release. |
 
 Conséquences directes :
 
 1. Le majeur du `versionName` est le **signe de piste** lu par les apps : aujourd'hui `PluginExtensionLegacy.kt:65` code `versionName = "16.$versionCode"`. Il devra passer à `"17.$versionCode"`, sinon Animiru nous croit en lib 16 et Anikku continuera de charger des extensions v17 (crash sur `memo`).
 2. On peut aussi déclarer explicitement `<meta-data android:name="aniyomix.extensionLib" android:value="17"/>` (notre build ne le fait pas aujourd'hui) : Animiru le préfère au `versionName`.
-3. « 100 % strict » ne coûte **presque rien de plus** que le bump : les membres abstraits stricts (`supportsRelatedAnime`, `getRelatedAnimeList`) se règlent **une seule fois** dans `core.Source`, puisque les 21 extensions en héritent. Les extensions qui veulent de vraies relations surclassent ensuite.
+3. « 100 % strict » ne coûte **presque rien de plus** que le bump : `supportsRelatedAnime` (abstrait) et `getRelatedAnimeList` (qui jette par défaut) se règlent **une seule fois** dans `core.Source`, puisque les 21 extensions en héritent. Les extensions qui veulent de vraies relations surclassent ensuite.
 4. **Règle** : ne rien merger sur `dev`/`main` tant qu'Anikku n'a pas le support v17. La branche reste expérimentale, `dev` reste en v16.
 5. Le bump est **atomique** : dès que `aniyomi-lib = v17`, `internalData` devient une erreur de compilation (`DeprecationLevel.ERROR`) sur ~67 sites. Impossible de bumper sans migrer.
 
@@ -248,7 +248,15 @@ Idée validée : le site publie des fiches pour des animés pas encore sortis, a
 
 ### Phase 6 — Optionnel, décidé plus tard
 
-- **Thumbnails de seeking** : recette prête dans le retour d'expérience §4 bis (parse VTT `#xywh` + en-têtes de tuiles) ; impossible aujourd'hui, aucun de nos hosts n'expose de planche (vérifié `EXT-X-IMAGE-STREAM-INF`, `.vtt`, sprite : Vidmoly ✗, Voe ✗, Uqload ✗). Plomberie prête (parse HLS image stream ou VTT → `TileInfo`) le jour où un host en publie.
+- **Thumbnails de seeking** : recette prête dans le retour d'expérience §4 bis (parse VTT `#xywh` + en-têtes de tuiles) ; **aucun** de nos hosts n'expose de planche aujourd'hui, vérifié le 09/12 :
+
+  | host | contrôle | résultat |
+  |---|---|---|
+  | Vidmoly (`ansembed` → `vmpx.online`) | master HLS | pas de `#EXT-X-IMAGE-STREAM-INF`, pas de `.vtt`, pas de `#EXT-X-MEDIA` (seul un I-frame playlist) |
+  | Voe (`caseyseemavoid`) | page + master HLS | ni `.vtt`, ni `sprite`, ni `thumbnail` |
+  | Uqload (`uqload.vc`) | page embed + master HLS | le mot `thumbnails` n'apparaît que comme **libellé JWPlayer** dans la table de symboles du script packé, aucune piste image |
+
+  Plomberie prête (parse HLS image stream ou VTT → `TileInfo`) le jour où un host en publie.
 - **`HttpServer` + `torrentutils`** : projet séparé (streaming torrent pour `torrentio`/`torrentioanime`), 8–13 j.
 
 ---
@@ -330,7 +338,7 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 - [ ] `supportsRelatedAnime` + `getRelatedAnimeList`
 - [ ] Statuts `UPCOMING`/`ON_HIATUS`/`CANCELLED` mappés
 - [ ] `index.pb` publié + validé dans AniZen
-- [ ] Mise à jour du harnais (targets v17)
+- [ ] Mise à jour du harnais : `memo` dans `TestRunner`/`SafeModelMapper` + targets v17 (`GET_RELATED`, `GET_ANIME_EPISODE_UPDATE`)
 - [ ] Validation sur **Animiru** (strict) et AniZen : install, popular/search/details/episodes/hosters/vidéos
 - [ ] Merge sur `dev` **seulement** quand Anikku supporte v17
 
@@ -341,3 +349,38 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 - Gzip de l'index : oui/non ?
 - Animés liés : inclure un groupe « Saisons » pour anime-sama, ou seulement le bloc « Voir aussi » du site ?
 - Torrent : dans le périmètre de cette branche, ou branche séparée ?
+
+## 9. Vérifications (09/12/2026) — où chaque affirmation a été contrôlée
+
+| Affirmation | Contrôle |
+|---|---|
+| `extensions-lib` v17 = 10 commits depuis `v16` | `gh api repos/aniyomiorg/extensions-lib/compare/v16...v17` ; tarballs `v16`/`v17` extraits pour lire le source |
+| `Hoster`/`Video.internalData` en `DeprecationLevel.ERROR`, `memo` ajouté | `library/.../model/Hoster.kt`, `Video.kt` du tag `v17` |
+| `supportsRelatedAnime` abstrait partout | `grep -rn supportsRelatedAnime` sur `library/src` de `v17` → uniquement `AnimeSource.kt` |
+| `getAnimeEpisodeUpdate`/`SeasonUpdate` + `SAnime*Update` | `AnimeSource.kt`, `AnimeCatalogueSource.kt` de `v17` |
+| `ThumbnailInfo`/`TileInfo` + `getVideoThumbnails`/`getImageTile` | `model/ThumbnailInfo.kt`, `online/AnimeHttpSource.kt` (v17) |
+| `index.proto` (store protobuf) | `index/index.proto` + `index/README.md` du tag `v17` |
+| Animiru lit la lib dans `aniyomix.extensionLib` ou le majeur du `versionName`, accepte 14/16/17 | `animiruorg/Animiru` @ `e2639f3`, `ExtensionLoader.kt:54/58/297-308` |
+| Animiru strict sur `supportsRelatedAnime`, `getRelatedAnimeList` jette par défaut | `grep` sur le `source-api` extrait + `AnimeCatalogueSource.kt:61` |
+| Animiru bridge parallèle des mises à jour | `AnimeCatalogueSource.kt:38-60` (`supervisorScope`/`async`) |
+| Animiru : `getVideoThumbnails`/`createHttpServer` = `null`, `getImageTile` décode par défaut | `source-api/.../online/AnimeHttpSource.kt:511/522/533` |
+| AniZen v0.6.3 accepte 12→17 et expose l'API v17 | release `v0.6.3` → commit `9af2dd2c` ; `ExtensionLoader.kt:58-59` ; `AnimeSource.kt` du commit |
+| Anikku accepte 12→16 (donc refuse 17) | `komikku-app/anikku`, `ExtensionLoader.kt:64-65` |
+| Notre repo : `aniyomi-lib = v16` | `gradle/libs.versions.toml:36` |
+| `versionName` codé en dur à `16.` | `gradle/build-logic/src/main/kotlin/PluginExtensionLegacy.kt:65` |
+| Aucun `aniyomix.extensionLib` dans nos APK | manifeste source de `animesama` + manifeste fusionné de la build |
+| 67 `internalData` (41 écritures nommées, 25 lectures) | `grep -rn "internalData *="` / `"\.internalData"` / total |
+| 22 `getAnimeDetails`, 21 `getEpisodeList`, 10 `getSeasonList`, 22 `getHosterList`/`getVideoList` | `grep -rl` par surclassement |
+| 12 sources sb avec `getVideoThumbnails`, 1 avec related, 0 avec `getAnimeEpisodeUpdate` | tarball de `sb-extensions-source` @ `4241c9ad`, `grep -rl` |
+| Nos hosts n'ont pas de planche de vignettes | contrôle direct du 09/12 (master HLS Vidmoly, page VOE, page Uqload) |
+| Le harnais sait déjà charger du v17 | `libs/anizen-source-api.jar` contient `memo`, `ThumbnailInfo`, `AnimeRelation`, `HttpServer` |
+
+### Reste à vérifier (non bloquant pour la doc)
+
+- Le comportement exact d'Animiru quand `supportsRelatedAnime = false` mais `getRelatedAnimeList` non implémentée : d'après la doc de la lib, la fonction n'est appelée que si `true`.
+- La présence de `tachiyomix.extensionLib` comme ancienne clé côté AniZen (lue en fallback).
+- Notre `index.min.json` : doit-il déclarer `extensionLib` (le proto le permet) ou laisser les apps lire le `versionName` ?
+
+### Point harnais (à faire avec la phase 0)
+
+`anime-extension-tester` construit `Hoster(hosterName, internalData)` (`TestRunner.kt:257` et `:346`) et lit `internalData` (`:496`). Dès que les sources liront `memo`, les tests `GET_VIDEO_LIST` renverront une liste vide : il faut y construire `memo = payload.toMemo()` et lire `memo` à la sérialisation du snapshot.
