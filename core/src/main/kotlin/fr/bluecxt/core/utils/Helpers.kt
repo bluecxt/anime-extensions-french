@@ -190,12 +190,26 @@ fun Response.bodyStringOrUnavailable(url: String = ""): String = this.use { res 
  * Parses a status string into SAnime status integer constants.
  */
 fun String.parseStatus(): Int = when (this.trim().lowercase()) {
-    "en cours", "ongoing", "en-cours", "releasing", "airing", "en diffusion", "en cours de diffusion", "broadcasting", "continuing" -> SAnime.ONGOING
-    "terminé", "termine", "completed", "end", "ended", "finished", "fini", "complete", "complété", "sorti" -> SAnime.COMPLETED
+    "en cours", "ongoing", "en-cours", "releasing", "airing", "en diffusion", "en cours de diffusion",
+    "broadcasting", "continuing", "returning series",
+    -> SAnime.ONGOING
+
+    "terminé", "termine", "completed", "end", "ended", "finished", "fini", "complete", "complété", "sorti",
+    "released",
+    -> SAnime.COMPLETED
+
     "licencié", "licencie", "licensed" -> SAnime.LICENSED
+
     "publishing finished" -> SAnime.PUBLISHING_FINISHED
+
     "annulé", "annule", "canceled", "cancelled", "abandonné", "abandonne" -> SAnime.CANCELLED
+
     "en pause", "on-hold", "on hold", "on_hiatus", "hiatus", "en attente", "paused" -> SAnime.ON_HIATUS
+
+    "à venir", "a venir", "prochainement", "annoncé", "annonce", "pas encore diffusé", "pas encore diffuse",
+    "upcoming", "not yet aired", "unreleased", "planned", "planifié", "planifie", "à paraître", "a paraitre",
+    -> SAnime.UPCOMING
+
     else -> SAnime.UNKNOWN
 }
 

@@ -294,8 +294,10 @@ private suspend fun Source.performTmdbSearch(query: String, season: Int, type: S
 }
 
 private fun TmdbDetailResponse.resolveStatus(): Int = when (status) {
-    "Ended", "Canceled", "Released" -> SAnime.COMPLETED
+    "Ended", "Released" -> SAnime.COMPLETED
     "Returning Series", "In Production", "Pilot" -> SAnime.ONGOING
+    "Planned" -> SAnime.UPCOMING
+    "Canceled" -> SAnime.CANCELLED
     else -> SAnime.UNKNOWN
 }
 

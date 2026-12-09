@@ -677,6 +677,8 @@ class TvdbFetcher(
     companion object {
         private val ONGOING_KEYWORDS = arrayOf("continuing", "air-dated", "ongoing", "in production")
         private val COMPLETED_KEYWORDS = arrayOf("ended", "released", "completed")
+        private val UPCOMING_KEYWORDS = arrayOf("upcoming", "planned", "not yet aired")
+        private val CANCELLED_KEYWORDS = arrayOf("cancelled", "canceled")
     }
 
     private fun parseTvdbStatus(statusStr: String?): Int {
@@ -684,6 +686,8 @@ class TvdbFetcher(
         return when {
             statusStr.containsAny(ONGOING_KEYWORDS) -> SAnime.ONGOING
             statusStr.containsAny(COMPLETED_KEYWORDS) -> SAnime.COMPLETED
+            statusStr.containsAny(UPCOMING_KEYWORDS) -> SAnime.UPCOMING
+            statusStr.containsAny(CANCELLED_KEYWORDS) -> SAnime.CANCELLED
             else -> SAnime.UNKNOWN
         }
     }
