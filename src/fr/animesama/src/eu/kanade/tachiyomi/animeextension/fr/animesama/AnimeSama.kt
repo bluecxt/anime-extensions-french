@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package eu.kanade.tachiyomi.animeextension.fr.animesama
 
+import android.util.Log
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.animeextension.fr.animesama.legacy.getLegacyAnimeDetails
 import eu.kanade.tachiyomi.animeextension.fr.animesama.legacy.getLegacyEpisodeList
@@ -12,6 +13,7 @@ import eu.kanade.tachiyomi.animeextension.fr.animesama.metadata.SequelSeasons
 import eu.kanade.tachiyomi.animeextension.fr.animesama.metadata.buildSeasonAnime
 import eu.kanade.tachiyomi.animeextension.fr.animesama.metadata.enrichFromHub
 import eu.kanade.tachiyomi.animeextension.fr.animesama.model.ContentType
+import eu.kanade.tachiyomi.animeextension.fr.animesama.model.EpisodeKey
 import eu.kanade.tachiyomi.animeextension.fr.animesama.model.LinkSet
 import eu.kanade.tachiyomi.animeextension.fr.animesama.model.MediaUrl
 import eu.kanade.tachiyomi.animeextension.fr.animesama.model.PlayerLink
@@ -27,6 +29,7 @@ import eu.kanade.tachiyomi.animeextension.fr.animesama.site.HubPage
 import eu.kanade.tachiyomi.animeextension.fr.animesama.site.LanguageRef
 import eu.kanade.tachiyomi.animeextension.fr.animesama.site.LinkResolver
 import eu.kanade.tachiyomi.animeextension.fr.animesama.site.PageLoader
+import eu.kanade.tachiyomi.animeextension.fr.animesama.site.SeasonInfo
 import eu.kanade.tachiyomi.animeextension.fr.animesama.site.SeasonPage
 import eu.kanade.tachiyomi.animeextension.fr.animesama.site.SeasonRef
 import eu.kanade.tachiyomi.animeextension.fr.animesama.site.SitePaths
@@ -38,6 +41,7 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.HttpException
+import fr.bluecxt.core.ANIMESAMA_LOG
 import fr.bluecxt.core.HUB_SEASON_NUMBER
 import fr.bluecxt.core.extractors.router.getVideoServer
 import fr.bluecxt.core.filters.FilterSpec
@@ -357,6 +361,10 @@ class AnimeSama :
     // ============================== Hosters ===============================
 
     override suspend fun getHosterList(episode: SEpisode): List<Hoster> {
+        // Current format: a stable key, the links are rebuilt from the season page.
+        episode.storedKey()?.let { key -> return hostersFor(key, episode) }
+
+        // Older formats still carry their links, so they are used as they are.
         val stored = episode.storedLinks() ?: return getLegacyHosterList(episode)
 
         // One hoster per language, as everywhere else in the repo: picking a server is the
@@ -372,6 +380,60 @@ class AnimeSama :
             .sortHosters()
 
         return hosters.checkAndReportHosterIssues(baseUrl, stored.seasonPath, episode.name)
+    }
+
+    /**
+     * Rebuilds the hosters of an episode from the site.
+     *
+     * The episode key holds no link on purpose, so the season pages are read again: the first one
+     * that answers gives the available languages, each of them then gives the links of this
+     * episode. The page cache makes it free right after an episode list refresh, and the token is
+     * read here, where it is still fresh.
+     *
+     * @param key stable identity of the episode.
+     * @param episode episode being opened, used for the report.
+     */
+    private suspend fun hostersFor(key: EpisodeKey, episode: SEpisode): List<Hoster> {
+        val loaded = loadSeasonInfo(key.seasonPath)
+        if (loaded == null) {
+            // Without the season page there is no link to offer: say it, an empty list would look
+            // like an episode that simply has no server.
+            Log.w(ANIMESAMA_LOG, "hostersFor: no season page for '${key.seasonPath}', episode ${key.number}")
+            return emptyList()
+        }
+        val (primaryLanguage, info) = loaded
+        val languages = info.languages.ifEmpty {
+            listOf(LanguageRef(primaryLanguage, primaryLanguage.uppercase()))
+        }
+
+        val tracks = languages.parallelMap { language -> language to loadScript(key.seasonPath, language.slug) }
+        val links = collectLinks(key.number, tracks)
+
+        val hosters = links
+            .groupBy { it.lang }
+            .map { (language, languageLinks) ->
+                Hoster(
+                    hosterName = language.uppercase(),
+                    internalData = LinkSet(key.seasonPath, languageLinks).toJsonString(json),
+                )
+            }
+            .sortHosters()
+
+        return hosters.checkAndReportHosterIssues(baseUrl, key.seasonPath, episode.name)
+    }
+
+    /**
+     * Loads a season page in any language that exists, to read the languages it offers.
+     *
+     * @param seasonPath season root, for example `/catalogue/relife/saison1`.
+     * @return the language that answered and its parsed page, or `null` when none answers.
+     */
+    private suspend fun loadSeasonInfo(seasonPath: String): Pair<String, SeasonInfo>? {
+        for (language in PRIMARY_LANGUAGES) {
+            val document = pages.load(SitePaths.seasonUrl(seasonPath, language)) ?: continue
+            return language to SeasonPage.parse(document)
+        }
+        return null
     }
 
     // ============================== Videos ===============================
@@ -729,7 +791,9 @@ class AnimeSama :
                 episode_number = number.toFloat()
                 this.name = name.value
                 scanlator = links.map { it.lang.uppercase() }.distinct().joinToString(", ")
-                url = LinkSet(seasonPath, links).toJsonString(json)
+                // Stable primary key: the season and the number only, never the links nor the
+                // page token, which rotates every day and would make every episode look new.
+                url = EpisodeKey(seasonPath, number).toJsonString(json)
                 summary = tvdbEpisode?.summary ?: tvdb?.summary
                 // TVDB has no screenshot for every episode: fall back to the season artwork so
                 // that the episode list never shows an empty thumbnail.
@@ -821,7 +885,28 @@ class AnimeSama :
      * Episodes listed by the previous version hold resolved URLs instead of page references;
      * they are converted so that an existing library keeps playing without a refresh.
      */
-    private fun SEpisode.storedLinks(): LinkSet? = url.toLinkSet(json) ?: url.toStoredPlayers(json)
+    private fun SEpisode.storedLinks(): LinkSet? = if (storedKey() != null) null else url.toLinkSet(json) ?: url.toStoredPlayers(json)
+
+    /**
+     * Reads the stable key of an episode, `null` for an entry written by an older version.
+     *
+     * Checked before [storedLinks] because a `LinkSet` would also parse as a key-bearing object:
+     * the key is the only format that requires a number.
+     */
+    private fun SEpisode.storedKey(): EpisodeKey? = url.toEpisodeKey(json)
+
+    /**
+     * Decodes a stored episode key.
+     *
+     * @param serializer JSON instance of the source.
+     */
+    private fun String.toEpisodeKey(serializer: Json): EpisodeKey? = try {
+        parseAs<EpisodeKey>(serializer)
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     /**
      * Converts the links written by the previous version of the extension.
@@ -879,6 +964,9 @@ class AnimeSama :
 
         /** Prefix the site uses for a link that must be resolved by the API. */
         private const val REFERENCE_PREFIX = "lien:"
+
+        /** Languages tried in order when a season page must be loaded without knowing its language. */
+        private val PRIMARY_LANGUAGES = SitePaths.languageSlugs.toList()
 
         /** Language used when an entry carries none. */
         private const val DEFAULT_LANGUAGE = "vostfr"

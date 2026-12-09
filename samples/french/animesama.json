@@ -80,7 +80,8 @@
         "requireNonBlankFields": [
           "name",
           "url"
-        ]
+        ],
+        "urlPattern": "^\\{\"seasonPath\":\"/catalogue/naruto/saison1\",\"number\":\\d+\\}$"
       }
     },
     {
@@ -141,6 +142,40 @@
         "minCount": 1,
         "requireNonBlankFields": [
           "url"
+        ]
+      }
+    },
+    {
+      "name": "AnimeSama Stable Episode Key (ReLIFE ep13 hosters)",
+      "target": "GET_HOSTER_LIST",
+      "input": {
+        "episode": {
+          "name": "Épisode 13",
+          "url": "{\"seasonPath\":\"/catalogue/relife/saison1\",\"number\":13}"
+        }
+      },
+      "contract": {
+        "minCount": 1,
+        "requireNonBlankFields": [
+          "name",
+          "internaldata"
+        ]
+      }
+    },
+    {
+      "name": "AnimeSama Stable Episode Key (One Piece S1 ep1, multi-language)",
+      "target": "GET_HOSTER_LIST",
+      "input": {
+        "episode": {
+          "name": "Épisode 1",
+          "url": "{\"seasonPath\":\"/catalogue/one-piece/saison1\",\"number\":1}"
+        }
+      },
+      "contract": {
+        "minCount": 2,
+        "requireNonBlankFields": [
+          "name",
+          "internaldata"
         ]
       }
     },
