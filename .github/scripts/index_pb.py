@@ -32,11 +32,20 @@ fields (``versionCode``, ``Source.id``) are emitted as JSON numbers, because the
 apps decode them into ``Long`` with a strict JSON parser. Enums use their
 ``CONTENT_WARNING_*`` name (accepted through ``@JsonNames``) and unset optional
 fields are omitted.
+
+Run ``python3 .github/scripts/index_pb.py --self-test`` to verify the codec, and
+``python3 .github/scripts/index_pb.py --check <repo-dir>`` to verify a generated
+store against its ``index.min.json``.
 """
 
+import argparse
+import hashlib
 import json
+import os
 import re
-from dataclasses import dataclass
+import sys
+import tempfile
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final, Iterable, Mapping, Sequence
 
@@ -721,3 +730,668 @@ def write_repo_index_v2(repo_dir: Path, index_url: str) -> bool:
         encoding="utf-8",
     )
     return True
+
+
+def _as_int(value: Any) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _check_legacy_consistency(index: Index, entries: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Compare a decoded ``index.pb`` with the legacy ``index.min.json`` rows."""
+    errors: list[str] = []
+    legacy_by_package = {str(entry.get("pkg")): entry for entry in entries}
+    if len(legacy_by_package) != len(entries):
+        errors.append(f"{LEGACY_INDEX_JSON} contains duplicate package names")
+    if len(index.extensions) != len(entries):
+        errors.append(
+            f"extension count mismatch: {len(index.extensions)} in {STORE_INDEX_PB}, "
+            f"{len(entries)} in {LEGACY_INDEX_JSON}"
+        )
+    for extension in index.extensions:
+        package = extension.package_name
+        entry = legacy_by_package.get(package)
+        if entry is None:
+            errors.append(f"{package}: missing from {LEGACY_INDEX_JSON}")
+            continue
+        version_code = _as_int(entry.get("code"))
+        if version_code != extension.version_code:
+            errors.append(
+                f"{package}: versionCode is {extension.version_code} in {STORE_INDEX_PB} "
+                f"but {entry.get('code')} in {LEGACY_INDEX_JSON}"
+            )
+        if str(entry.get("version")) != extension.version_name:
+            errors.append(
+                f"{package}: versionName is {extension.version_name!r} in {STORE_INDEX_PB} "
+                f"but {entry.get('version')!r} in {LEGACY_INDEX_JSON}"
+            )
+        expected_warning = content_warning_from_nsfw(_as_int(entry.get("nsfw")) or 0)
+        if extension.content_warning != expected_warning:
+            errors.append(
+                f"{package}: contentWarning {CONTENT_WARNING_NAMES[extension.content_warning]} "
+                f"does not match nsfw={entry.get('nsfw')}"
+            )
+        if extension.is_torrent != is_torrent_package(package):
+            errors.append(f"{package}: isTorrent does not match the package convention")
+        if extension.extension_lib != extension_lib_from_version(extension.version_name):
+            errors.append(
+                f"{package}: extensionLib {extension.extension_lib!r} does not match "
+                f"versionName {extension.version_name!r}"
+            )
+        for label, url in (
+            ("apkUrl", extension.resources.apk_url),
+            ("iconUrl", extension.resources.icon_url),
+        ):
+            if not url.startswith(("http://", "https://")):
+                errors.append(f"{package}: {label} is not an absolute URL: {url!r}")
+        apk = entry.get("apk")
+        if isinstance(apk, str) and not extension.resources.apk_url.endswith(f"/{apk}"):
+            errors.append(f"{package}: apkUrl does not point at {apk!r}")
+        legacy_sources = entry.get("sources") or ()
+        if len(legacy_sources) != len(extension.sources):
+            errors.append(
+                f"{package}: source count mismatch ({len(extension.sources)} in {STORE_INDEX_PB}, "
+                f"{len(legacy_sources)} in {LEGACY_INDEX_JSON})"
+            )
+            continue
+        for position, (legacy_source, source) in enumerate(
+            zip(legacy_sources, extension.sources)
+        ):
+            where = f"{package} source #{position}"
+            if _as_int(legacy_source.get("id")) != source.id:
+                errors.append(
+                    f"{where}: id is {source.id} in {STORE_INDEX_PB} but "
+                    f"{legacy_source.get('id')!r} in {LEGACY_INDEX_JSON}"
+                )
+            if str(legacy_source.get("name")) != source.name:
+                errors.append(f"{where}: name does not match {LEGACY_INDEX_JSON}")
+            if str(legacy_source.get("lang")) != source.language:
+                errors.append(f"{where}: language does not match {LEGACY_INDEX_JSON}")
+            if str(legacy_source.get("baseUrl") or "") != source.home_url:
+                errors.append(f"{where}: homeUrl does not match {LEGACY_INDEX_JSON}")
+    return errors
+
+
+def check_store(repo_dir: Path) -> list[str]:
+    """Verify ``index.pb``, ``index.json``, ``index.min.json`` and ``repo.json``.
+
+    Returns a list of human readable errors; an empty list means the published
+    store is consistent.
+    """
+    errors: list[str] = []
+    pb_path = repo_dir.joinpath(STORE_INDEX_PB)
+    json_path = repo_dir.joinpath(STORE_INDEX_JSON)
+    min_path = repo_dir.joinpath(LEGACY_INDEX_JSON)
+    missing = [path.name for path in (pb_path, json_path, min_path) if not path.exists()]
+    if missing:
+        return [f"missing file(s) in {repo_dir}: {', '.join(missing)}"]
+
+    payload = pb_path.read_bytes()
+    try:
+        index = decode_index(payload)
+    except ValueError as error:
+        return [f"{STORE_INDEX_PB} does not decode: {error}"]
+    try:
+        reencoded = encode_index(index)
+    except ValueError as error:
+        return [f"{STORE_INDEX_PB} cannot be re-encoded: {error}"]
+    if reencoded != payload:
+        errors.append(f"{STORE_INDEX_PB} is not canonical: re-encoding produces different bytes")
+    if index.extension_list_url is not None:
+        errors.append(f"{STORE_INDEX_PB} uses extensionListUrl instead of inlining extensions")
+
+    expected_json = index_to_json(index)
+    try:
+        actual_json = json.loads(json_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        errors.append(f"{STORE_INDEX_JSON} is unreadable: {error}")
+        actual_json = None
+    if isinstance(actual_json, list):
+        errors.append(
+            f"{STORE_INDEX_JSON} is the legacy extension list, not the store v2 twin "
+            "(the publish workflow overwrites it with `cp repo/index.min.json repo/index.json`)"
+        )
+    elif actual_json is not None and actual_json != expected_json:
+        errors.append(f"{STORE_INDEX_JSON} does not match {STORE_INDEX_PB}")
+
+    try:
+        legacy_entries = json.loads(min_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        errors.append(f"{LEGACY_INDEX_JSON} is unreadable: {error}")
+        legacy_entries = None
+    if legacy_entries is not None:
+        if not isinstance(legacy_entries, list):
+            errors.append(f"{LEGACY_INDEX_JSON} does not contain a JSON list")
+        else:
+            errors.extend(_check_legacy_consistency(index, legacy_entries))
+
+    repo_path = repo_dir.joinpath(REPO_JSON)
+    if repo_path.exists():
+        try:
+            repo_data = load_repo_json(repo_dir)
+            repo_meta = store_meta_from_repo_json(repo_data)
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            errors.append(f"{REPO_JSON} is unusable: {error}")
+        else:
+            expected_index_v2 = f"{repo_meta.base_url}/{STORE_INDEX_PB}"
+            if repo_data.get("index_v2") != expected_index_v2:
+                errors.append(
+                    f"{REPO_JSON} index_v2 is {repo_data.get('index_v2')!r}, "
+                    f"expected {expected_index_v2!r}"
+                )
+            if repo_meta.name != index.name:
+                errors.append(f"{REPO_JSON} meta.name does not match {STORE_INDEX_PB}")
+            if repo_meta.badge_label != index.badge_label:
+                errors.append(f"{REPO_JSON} meta.shortName does not match badgeLabel")
+            if repo_meta.signing_key != index.signing_key:
+                errors.append(f"{REPO_JSON} meta.signingKeyFingerprint does not match signingKey")
+    return errors
+
+
+def _assert_true(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+_SAMPLE_SIGNING_KEY: Final = "0123456789abcdef" * 4
+
+_SAMPLE_ENTRIES: Final[list[dict[str, Any]]] = [
+    {
+        "name": "Aniyomi: Anime-Sama",
+        "pkg": "eu.kanade.tachiyomi.animeextension.fr.animesama",
+        "apk": "aniyomi-fr.animesama-v17.70.apk",
+        "lang": "fr",
+        "code": 70,
+        "version": "17.70",
+        "nsfw": 0,
+        "sources": [
+            {
+                "name": "Anime-Sama",
+                "lang": "fr",
+                "id": "3688044905832724625",
+                "baseUrl": "https://anime-sama.to",
+                "versionId": 1,
+            },
+            {
+                "name": "Anime-Sama VF",
+                "lang": "fr",
+                "id": "42",
+                "baseUrl": "https://anime-sama.to/vf",
+                "versionId": 1,
+            },
+        ],
+    },
+    {
+        "name": "Aniyomi: Torrentio (Torrent / Debrid)",
+        "pkg": "eu.kanade.tachiyomi.animeextension.all.torrentio",
+        "apk": "aniyomi-all.torrentio-v17.13.apk",
+        "lang": "all",
+        "code": 13,
+        "version": "17.13",
+        "nsfw": 0,
+        "sources": [
+            {
+                "name": "Torrentio (Torrent / Debrid)",
+                "lang": "all",
+                "id": "3688044905832724626",
+                "baseUrl": "https://torrentio.strem.fun",
+                "versionId": 1,
+            },
+        ],
+    },
+    {
+        "name": "Aniyomi: Movix",
+        "pkg": "eu.kanade.tachiyomi.animeextension.fr.movix",
+        "apk": "aniyomi-fr.movix-v17.25.apk",
+        "lang": "fr",
+        "code": 25,
+        "version": "17.25",
+        "nsfw": 1,
+        "sources": [
+            {
+                "name": "Movix",
+                "lang": "fr",
+                "id": "111",
+                "baseUrl": "https://movix.xyz",
+                "versionId": 2,
+            },
+        ],
+    },
+]
+
+
+def _sample_meta() -> StoreMeta:
+    return StoreMeta(
+        name="Sample Store",
+        badge_label="SAMPLE",
+        signing_key=_SAMPLE_SIGNING_KEY,
+        website="https://example.com",
+        base_url="https://example.com/store",
+        discord="https://discord.gg/example",
+    )
+
+
+def _codec_index() -> Index:
+    """An index covering every optional field, mirror URL and the MIXED warning."""
+    return Index(
+        name="Codec Store",
+        badge_label="CS",
+        signing_key=_SAMPLE_SIGNING_KEY,
+        contact=Contact(website="https://example.com", discord=None),
+        extensions=(
+            Extension(
+                name="Mixed Source",
+                package_name="com.example.mixed",
+                resources=Resources(
+                    apk_url="https://example.com/apk/mixed.apk",
+                    icon_url="https://example.com/icon/com.example.mixed.png",
+                ),
+                version_code=300,
+                version_name="17.300",
+                content_warning=CONTENT_WARNING_MIXED,
+                sources=(
+                    Source(
+                        id=1,
+                        name="Main",
+                        language="fr",
+                        home_url="https://example.com",
+                        mirror_urls=("https://mirror1.example.com", "https://mirror2.example.com"),
+                        message="**Work in progress**",
+                    ),
+                    Source(id=1 << 40, name="Mirror only", language="en"),
+                ),
+                extension_lib="17",
+                is_torrent=False,
+            ),
+        ),
+    )
+
+
+def _write_legacy_min(repo_dir: Path, entries: Sequence[Mapping[str, Any]]) -> None:
+    repo_dir.joinpath(LEGACY_INDEX_JSON).write_text(
+        json.dumps(entries, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+
+
+def _write_repo_json(repo_dir: Path, meta: StoreMeta) -> None:
+    repo_dir.joinpath(REPO_JSON).write_text(
+        json.dumps(
+            {
+                "meta": {
+                    "name": meta.name,
+                    "shortName": meta.badge_label,
+                    "website": meta.website,
+                    "signingKeyFingerprint": meta.signing_key,
+                    "iconUrl": f"{meta.base_url}/icon.png",
+                },
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ),
+        encoding="utf-8",
+    )
+
+
+def _test_wire_layout() -> str:
+    payload = encode_index(_codec_index())
+    fields = decode_fields(payload)
+    tags = [(number, wire_type) for number, wire_type, _ in fields]
+    _assert_true(
+        tags == [(1, WIRE_LENGTH), (2, WIRE_LENGTH), (3, WIRE_LENGTH), (4, WIRE_LENGTH),
+                 (101, WIRE_LENGTH)],
+        f"Index wire layout is {tags}",
+    )
+    _assert_true(_require_string(fields, 1, "Index") == "Codec Store", "name field 1")
+    _assert_true(_require_string(fields, 2, "Index") == "CS", "badgeLabel field 2")
+    _assert_true(_require_string(fields, 3, "Index") == _SAMPLE_SIGNING_KEY, "signingKey field 3")
+
+    contact_fields = decode_fields(_require_message(fields, 4, "Index"))
+    _assert_true(
+        [(number, wire_type) for number, wire_type, _ in contact_fields] == [(1, WIRE_LENGTH)],
+        "Contact must only carry website when discord is unset",
+    )
+    _assert_true(
+        _require_string(contact_fields, 1, "Contact") == "https://example.com",
+        "Contact.website field 1",
+    )
+
+    extension_list_fields = decode_fields(_require_message(fields, 101, "Index"))
+    _assert_true(
+        [(number, wire_type) for number, wire_type, _ in extension_list_fields] == [(1, WIRE_LENGTH)],
+        "ExtensionList.extensions field 1",
+    )
+    extension_payloads = _repeated_messages(extension_list_fields, 1, "ExtensionList")
+    _assert_true(len(extension_payloads) == 1, "one extension expected")
+    extension_fields = decode_fields(extension_payloads[0])
+    extension_tags = [(number, wire_type) for number, wire_type, _ in extension_fields]
+    _assert_true(
+        extension_tags == [
+            (1, WIRE_LENGTH), (2, WIRE_LENGTH), (3, WIRE_LENGTH), (4, WIRE_LENGTH),
+            (5, WIRE_VARINT), (6, WIRE_LENGTH), (7, WIRE_VARINT), (9, WIRE_LENGTH),
+            (9, WIRE_LENGTH),
+        ],
+        f"Extension wire layout is {extension_tags}",
+    )
+    _assert_true(_require_varint(extension_fields, 5, "Extension") == 300, "versionCode field 5")
+    _assert_true(
+        _require_varint(extension_fields, 7, "Extension") == CONTENT_WARNING_MIXED,
+        "contentWarning field 7",
+    )
+    _assert_true(
+        not _matching(extension_fields, 8),
+        "isTorrent=false must be omitted (proto3 default)",
+    )
+
+    resources_fields = decode_fields(_require_message(extension_fields, 3, "Extension"))
+    _assert_true(
+        [(number, wire_type) for number, wire_type, _ in resources_fields]
+        == [(1, WIRE_LENGTH), (2, WIRE_LENGTH)],
+        "Resources.apkUrl/iconUrl fields 1 and 2",
+    )
+
+    source_payloads = _repeated_messages(extension_fields, 9, "Extension")
+    _assert_true(len(source_payloads) == 2, "two sources expected")
+    full_source = decode_fields(source_payloads[0])
+    _assert_true(
+        [(number, wire_type) for number, wire_type, _ in full_source]
+        == [(1, WIRE_VARINT), (2, WIRE_LENGTH), (3, WIRE_LENGTH), (4, WIRE_LENGTH),
+            (5, WIRE_LENGTH), (5, WIRE_LENGTH), (6, WIRE_LENGTH)],
+        "Source wire layout with mirrors and message",
+    )
+    _assert_true(_require_varint(full_source, 1, "Source") == 1, "Source.id field 1")
+    _assert_true(
+        _repeated_strings(full_source, 5, "Source")
+        == ("https://mirror1.example.com", "https://mirror2.example.com"),
+        "Source.mirrorUrls field 5",
+    )
+    _assert_true(
+        _optional_string(full_source, 6, "Source") == "**Work in progress**",
+        "Source.message field 6",
+    )
+    sparse_source = decode_fields(source_payloads[1])
+    _assert_true(
+        [(number, wire_type) for number, wire_type, _ in sparse_source]
+        == [(1, WIRE_VARINT), (2, WIRE_LENGTH), (3, WIRE_LENGTH)],
+        "empty homeUrl, mirrors and message must be omitted",
+    )
+    _assert_true(_require_varint(sparse_source, 1, "Source") == 1 << 40, "large Source.id")
+
+    _assert_true(len(encode_varint(1)) == 1, "varint 1 must be one byte")
+    _assert_true(len(encode_varint(1 << 40)) == 6, "varint 2^40 must be six bytes")
+    _assert_true(
+        len(encode_varint(3688044905832724625)) == 9,
+        "a 62 bit id must use a nine byte varint",
+    )
+    _assert_true(
+        CONTENT_WARNING_NAMES
+        == {
+            0: "CONTENT_WARNING_UNSPECIFIED",
+            1: "CONTENT_WARNING_SAFE",
+            2: "CONTENT_WARNING_MIXED",
+            3: "CONTENT_WARNING_NSFW",
+        },
+        "ContentWarning enum numbers",
+    )
+    return f"{len(payload)} bytes, field numbers and wire types verified"
+
+
+def _test_round_trip() -> str:
+    codec = _codec_index()
+    decoded = decode_index(encode_index(codec))
+    _assert_true(decoded == codec, "extensions branch does not round-trip")
+    _assert_true(decoded.contact.discord is None, "unset optional discord must stay None")
+
+    for warning, name in CONTENT_WARNING_NAMES.items():
+        variant = replace(
+            codec,
+            extensions=(replace(codec.extensions[0], content_warning=warning),),
+        )
+        _assert_true(
+            decode_index(encode_index(variant)) == variant,
+            f"ContentWarning {name} does not round-trip",
+        )
+
+    url_index = replace(
+        codec,
+        extensions=(),
+        extension_list_url="https://example.com/extensions.pb",
+    )
+    url_payload = encode_index(url_index)
+    url_tags = [(number, wire_type) for number, wire_type, _ in decode_fields(url_payload)]
+    _assert_true(
+        url_tags == [(1, WIRE_LENGTH), (2, WIRE_LENGTH), (3, WIRE_LENGTH), (4, WIRE_LENGTH),
+                     (102, WIRE_LENGTH)],
+        f"extensionListUrl wire layout is {url_tags}",
+    )
+    _assert_true(
+        decode_index(url_payload) == url_index,
+        "extensionListUrl branch does not round-trip",
+    )
+    _assert_true(
+        index_to_json(url_index).get("extensionListUrl") == "https://example.com/extensions.pb",
+        "JSON twin must use the extensionListUrl key",
+    )
+
+    for bad in (
+        replace(codec, signing_key="not-a-fingerprint"),
+        replace(codec, name=""),
+        replace(codec, extensions=(), extension_list_url=None),
+        replace(
+            codec,
+            extensions=(replace(codec.extensions[0], content_warning=9),),
+        ),
+    ):
+        try:
+            encode_index(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"invalid index was encoded: {bad!r}")
+    return "Index/Contact/ExtensionList/Extension/Resources/Source and all enum values"
+
+
+def _test_build(index: Index) -> str:
+    packages = [extension.package_name for extension in index.extensions]
+    _assert_true(packages == sorted(packages), "extensions must be sorted by packageName")
+    _assert_true(
+        packages
+        == [
+            "eu.kanade.tachiyomi.animeextension.all.torrentio",
+            "eu.kanade.tachiyomi.animeextension.fr.animesama",
+            "eu.kanade.tachiyomi.animeextension.fr.movix",
+        ],
+        f"unexpected extension set {packages}",
+    )
+    by_package = {extension.package_name: extension for extension in index.extensions}
+    anime_sama = by_package["eu.kanade.tachiyomi.animeextension.fr.animesama"]
+    _assert_true(anime_sama.name == "Anime-Sama", "the Aniyomi label prefix must be stripped")
+    _assert_true(anime_sama.version_code == 70, "versionCode comes from the legacy code")
+    _assert_true(anime_sama.extension_lib == EXTENSION_LIB, "extensionLib comes from the major")
+    _assert_true(anime_sama.content_warning == CONTENT_WARNING_SAFE, "nsfw=0 is SAFE")
+    _assert_true(not anime_sama.is_torrent, "anime-sama is not a torrent extension")
+    _assert_true(
+        anime_sama.resources.apk_url
+        == "https://example.com/store/apk/aniyomi-fr.animesama-v17.70.apk",
+        "apkUrl must be absolute",
+    )
+    _assert_true(
+        anime_sama.resources.icon_url
+        == "https://example.com/store/icon/eu.kanade.tachiyomi.animeextension.fr.animesama.png",
+        "iconUrl must be absolute",
+    )
+    torrentio = by_package["eu.kanade.tachiyomi.animeextension.all.torrentio"]
+    _assert_true(torrentio.is_torrent, "torrentio must be flagged as a torrent extension")
+    movix = by_package["eu.kanade.tachiyomi.animeextension.fr.movix"]
+    _assert_true(movix.content_warning == CONTENT_WARNING_NSFW, "nsfw=1 is NSFW")
+    _assert_true(
+        int(_SAMPLE_ENTRIES[0]["sources"][0]["id"]) == 3688044905832724625,
+        "string ids must be converted to int64",
+    )
+    return f"{len(index.extensions)} extensions, sorted, absolute resources, extensionLib {EXTENSION_LIB}"
+
+
+def _test_determinism(index: Index) -> str:
+    payload = encode_index(index)
+    shuffled = build_index(_sample_meta(), list(reversed(_SAMPLE_ENTRIES)))
+    _assert_true(
+        encode_index(shuffled) == payload,
+        "the payload must not depend on the order of the legacy rows",
+    )
+    _assert_true(encode_index(index) == payload, "encoding must be idempotent")
+    _assert_true(
+        index_to_json(shuffled) == index_to_json(index),
+        "the JSON twin must not depend on the order of the legacy rows",
+    )
+    return f"sha256 {hashlib.sha256(payload).hexdigest()} on every generation"
+
+
+def _test_files(index: Index) -> str:
+    meta = _sample_meta()
+    with tempfile.TemporaryDirectory(prefix="index-pb-") as tmp:
+        root = Path(tmp)
+        first = root.joinpath("first")
+        second = root.joinpath("second")
+        for directory in (first, second):
+            write_store(index, directory)
+            _write_legacy_min(directory, _SAMPLE_ENTRIES)
+            _write_repo_json(directory, meta)
+            _assert_true(
+                write_repo_index_v2(directory, f"{meta.base_url}/{STORE_INDEX_PB}"),
+                "repo.json must gain index_v2",
+            )
+            _assert_true(
+                not write_repo_index_v2(directory, f"{meta.base_url}/{STORE_INDEX_PB}"),
+                "writing the same index_v2 twice must be a no-op",
+            )
+            errors = check_store(directory)
+            _assert_true(not errors, f"store check failed: {errors}")
+        _assert_true(
+            first.joinpath(STORE_INDEX_PB).read_bytes()
+            == second.joinpath(STORE_INDEX_PB).read_bytes(),
+            "two generations must produce a byte-identical index.pb",
+        )
+        _assert_true(
+            first.joinpath(STORE_INDEX_JSON).read_bytes()
+            == second.joinpath(STORE_INDEX_JSON).read_bytes(),
+            "two generations must produce a byte-identical index.json",
+        )
+
+        tampered = [dict(entry) for entry in _SAMPLE_ENTRIES]
+        tampered[0] = {**tampered[0], "code": 999}
+        _write_legacy_min(first, tampered)
+        errors = check_store(first)
+        _assert_true(
+            any("versionCode" in error for error in errors),
+            f"a stale versionCode must be reported, got {errors}",
+        )
+        _write_legacy_min(first, _SAMPLE_ENTRIES)
+
+        first.joinpath(STORE_INDEX_JSON).write_text(
+            json.dumps(_SAMPLE_ENTRIES, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        errors = check_store(first)
+        _assert_true(
+            any("legacy extension list" in error for error in errors),
+            f"a legacy index.json must be reported, got {errors}",
+        )
+    return "index.pb / index.json / index.min.json / repo.json consistent, tampering detected"
+
+
+def _self_test() -> None:
+    print("index_pb self-test")
+    index = build_index(_sample_meta(), _SAMPLE_ENTRIES)
+    print(f"  [1/5] wire layout   {_test_wire_layout()}")
+    print(f"  [2/5] round-trip    {_test_round_trip()}")
+    print(f"  [3/5] build_index   {_test_build(index)}")
+    print(f"  [4/5] determinism   {_test_determinism(index)}")
+    print(f"  [5/5] files         {_test_files(index)}")
+    print("self-test OK")
+
+
+def _run_check(repo_dir: Path) -> int:
+    errors = check_store(repo_dir)
+    if errors:
+        print(f"store check FAILED for {repo_dir}", file=sys.stderr)
+        for error in errors:
+            print(f"  - {error}", file=sys.stderr)
+        return 1
+    payload = repo_dir.joinpath(STORE_INDEX_PB).read_bytes()
+    index = decode_index(payload)
+    print(f"store check OK for {repo_dir}")
+    print(f"  {STORE_INDEX_PB}: {len(payload)} bytes, sha256 {hashlib.sha256(payload).hexdigest()}")
+    print(
+        f"  store: {index.name} [{index.badge_label}], "
+        f"signingKey {index.signing_key}, contact {index.contact.website}"
+    )
+    for extension in index.extensions:
+        flags = [CONTENT_WARNING_NAMES[extension.content_warning]]
+        if extension.is_torrent:
+            flags.append("torrent")
+        print(
+            f"  - {extension.package_name} {extension.version_name} "
+            f"(code {extension.version_code}, lib {extension.extension_lib}, "
+            f"{', '.join(flags)}, {len(extension.sources)} source(s))"
+        )
+    return 0
+
+
+def _run_dump(path: Path) -> int:
+    try:
+        index = decode_index(path.read_bytes())
+    except (OSError, ValueError) as error:
+        print(f"cannot decode {path}: {error}", file=sys.stderr)
+        return 1
+    document = json.dumps(index_to_json(index), ensure_ascii=False, indent=2)
+    try:
+        sys.stdout.write(document + "\n")
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # The reader closed the pipe early (e.g. `--dump index.pb | head`).
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Encode, decode and verify the extensions-lib v17 store index.",
+    )
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument(
+        "--self-test",
+        action="store_true",
+        help="verify the wire codec, determinism and the file consistency checks",
+    )
+    group.add_argument(
+        "--check",
+        metavar="REPO_DIR",
+        type=Path,
+        help="verify the index.pb/index.json/index.min.json/repo.json of a channel directory",
+    )
+    group.add_argument(
+        "--dump",
+        metavar="INDEX_PB",
+        type=Path,
+        help="print the protobuf JSON equivalent of an index.pb file",
+    )
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        try:
+            _self_test()
+        except AssertionError as error:
+            print(f"self-test FAILED: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.check is not None:
+        if not args.check.is_dir():
+            print(f"error: {args.check} is not a directory", file=sys.stderr)
+            return 2
+        return _run_check(args.check)
+    return _run_dump(args.dump)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
