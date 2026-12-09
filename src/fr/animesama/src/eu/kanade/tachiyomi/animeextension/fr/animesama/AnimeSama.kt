@@ -451,6 +451,12 @@ class AnimeSama :
      *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle, sans requête
      *    d'épisodes.
      *
+     * Quand la saison ne déclare aucun épisode et que la fiche porte un statut « pas encore
+     * diffusé », la fiche est marquée [SAnime.UPCOMING] et considérée comme rafraîchie : sans
+     * cela le client relancerait indéfiniment un rafraîchissement qui n'a rien à trouver. Ce
+     * marquage n'a lieu qu'avec [fetchDetails] à `true` : sinon l'objet fourni doit rester
+     * intact, et le prochain rafraîchissement de détails fera le classement.
+     *
      * @param anime fiche à rafraîchir.
      * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
      * @param fetchDetails demande les métadonnées de la fiche.
@@ -475,6 +481,11 @@ class AnimeSama :
         if (!fetchEpisodes) return SAnimeEpisodeUpdate(updatedAnime, episodes)
 
         val read = readEpisodes(updatedAnime, stored, hub)
+        if (fetchDetails && read.episodes.isEmpty() && read.unreleased && hub.isUpcoming()) {
+            updatedAnime.status = SAnime.UPCOMING
+            // The refresh itself succeeded: recording it is what stops the client from retrying.
+            updatedAnime.initialized = true
+        }
         return SAnimeEpisodeUpdate(updatedAnime, read.episodes)
     }
 
@@ -737,6 +748,19 @@ class AnimeSama :
         val hubPath = SitePaths.hubPath(path)
         val document = pages.load(hubPath) ?: throw ContentUnavailableException(WORK_UNAVAILABLE)
         return HubPage.parse(document, hubPath)
+    }
+
+    /**
+     * Indique si la page annonce une œuvre qui n'est pas encore diffusée.
+     *
+     * Seuls les libellés exacts que le site écrit pour une sortie future sont acceptés. Le statut
+     * déjà analysé [HubInfo.status] ne peut pas servir : `parseStatus` transforme ces libellés en
+     * `SAnime.UNKNOWN`, valeur que produit aussi un libellé absent ou inconnu, si bien qu'une
+     * œuvre terminée dont les liens ont été retirés serait indiscernable d'une œuvre annoncée.
+     */
+    private fun HubInfo.isUpcoming(): Boolean {
+        val label = statusLabel?.trim()?.lowercase() ?: return false
+        return label in UPCOMING_STATUS_LABELS
     }
 
     /**
@@ -1224,6 +1248,9 @@ class AnimeSama :
         /** Message shown when the work page cannot be loaded. */
         private const val WORK_UNAVAILABLE =
             "La fiche de cette œuvre est introuvable sur Anime-Sama. Réessayez plus tard."
+
+        /** Labels the site writes for a work that is announced but not released yet. */
+        private val UPCOMING_STATUS_LABELS = setOf("à venir", "prochainement", "bientôt")
 
         /** Name of the relation group holding the seasons of a work. */
         private const val RELATED_SEASONS_GROUP = "Saisons"

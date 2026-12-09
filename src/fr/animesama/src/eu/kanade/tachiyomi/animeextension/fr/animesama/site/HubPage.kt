@@ -37,6 +37,10 @@ internal data class SeasonRef(
  * @property format broadcast format (`Série TV`, `Film`…), or `null`.
  * @property studio studio name, or `null`.
  * @property status the parsed `SAnime` status, `SAnime.UNKNOWN` when not advertised.
+ * @property statusLabel statut exactement tel que la page l'écrit (`Terminé`, `En cours`,
+ *   `À venir`…), ou `null` quand elle n'en déclare aucun. Le statut analysé [status] ne peut pas
+ *   porter les libellés que le convertisseur partagé ignore (`À venir` devient
+ *   `SAnime.UNKNOWN`), le libellé brut est donc conservé pour les décisions de la source.
  * @property synopsis synopsis of the work, empty when absent.
  * @property genres genres listed by the page.
  * @property posterUrl poster image, or `null`.
@@ -51,6 +55,7 @@ internal data class HubInfo(
     val format: String?,
     val studio: String?,
     val status: Int,
+    val statusLabel: String?,
     val synopsis: String,
     val genres: List<String>,
     val posterUrl: String?,
@@ -94,6 +99,7 @@ internal object HubPage {
             format = meta.format,
             studio = meta.studio,
             status = meta.status,
+            statusLabel = meta.statusLabel,
             synopsis = document.selectFirst("p#synopsisText")?.text().orEmpty(),
             genres = document.select("div.oe-genres a").map { it.text().trim() }.filter { it.isNotBlank() },
             posterUrl = document.selectFirst("div.oe-affiche img")?.attr("abs:src")?.takeIf { it.isNotBlank() },
@@ -160,13 +166,16 @@ internal object HubPage {
             .orEmpty()
 
         val hasFullLine = parts.size >= FULL_META_PARTS
+        val rawStatus = (if (hasFullLine) parts.getOrNull(STATUS_INDEX) else infoValue(document, "Statut"))
+            .orEmpty()
+            .trim()
+            .takeIf { it.isNotEmpty() }
         return MetaParts(
             year = parts.getOrNull(0),
             format = parts.getOrNull(1),
             studio = if (hasFullLine) parts.getOrNull(STUDIO_INDEX) else infoValue(document, "Studio"),
-            status = (if (hasFullLine) parts.getOrNull(STATUS_INDEX) else infoValue(document, "Statut"))
-                .orEmpty()
-                .parseStatus(),
+            status = rawStatus.orEmpty().parseStatus(),
+            statusLabel = rawStatus,
         )
     }
 
@@ -199,13 +208,15 @@ internal object HubPage {
      * @property year release year.
      * @property format broadcast format.
      * @property studio studio name.
-     * @property status parsed status.
+     * @property status statut analysé.
+     * @property statusLabel statut tel que la page l'écrit, ou `null` quand il est absent.
      */
     private data class MetaParts(
         val year: String?,
         val format: String?,
         val studio: String?,
         val status: Int,
+        val statusLabel: String?,
     )
 
     /** Shortest alternate title worth keeping: shorter ones are usually noise. */
