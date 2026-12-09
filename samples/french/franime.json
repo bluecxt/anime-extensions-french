@@ -113,7 +113,12 @@
       "input": {
         "hoster": {
           "hosterName": "VOSTFR",
-          "internalData": "43222|0|0|vo"
+          "memo": {
+            "animeId": "43222",
+            "seasonIndex": "0",
+            "episodeIndex": "0",
+            "lang": "vo"
+          }
         }
       },
       "contract": {
@@ -146,7 +151,12 @@
       "input": {
         "hoster": {
           "hosterName": "VF",
-          "internalData": "43222|0|0|vf"
+          "memo": {
+            "animeId": "43222",
+            "seasonIndex": "0",
+            "episodeIndex": "0",
+            "lang": "vf"
+          }
         }
       },
       "contract": {

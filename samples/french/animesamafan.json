@@ -106,7 +106,10 @@
       "input": {
         "hoster": {
           "hosterName": "VOSTFR",
-          "internalData": "/anime/1967-a-certain-magical-index-le-film-le-miracle-dendymion.html|VOSTFR"
+          "memo": {
+            "url": "/anime/1967-a-certain-magical-index-le-film-le-miracle-dendymion.html",
+            "lang": "VOSTFR"
+          }
         }
       },
       "contract": {

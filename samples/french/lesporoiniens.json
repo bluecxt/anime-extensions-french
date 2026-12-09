@@ -95,7 +95,9 @@
         "hoster": {
           "hosterName": "Gdrive",
           "hosterUrl": "1VmCqIO3M_dqoKJd57DbsHwQUiJuDxz1F",
-          "internalData": "gdrive"
+          "memo": {
+            "type": "gdrive"
+          }
         }
       },
       "contract": {

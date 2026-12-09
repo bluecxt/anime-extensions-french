@@ -130,7 +130,15 @@
         "hoster": {
           "hosterName": "Direct (VF)",
           "hosterUrl": "https://relay.dessinanime.cc/stream/batman-s01e01.mp4",
-          "internalData": "{\n    \"items\": [\n        {\n            \"serverName\": \"Direct\",\n            \"url\": \"https://relay.dessinanime.cc/stream/batman-s01e01.mp4\",\n            \"language\": \"VF\"\n        }\n    ]\n}"
+          "memo": {
+            "items": [
+              {
+                "serverName": "Direct",
+                "url": "https://relay.dessinanime.cc/stream/batman-s01e01.mp4",
+                "language": "VF"
+              }
+            ]
+          }
         }
       },
       "contract": {

@@ -108,7 +108,13 @@
       "input": {
         "hoster": {
           "hosterName": "FStream",
-          "internalData": "fstream/movie/901362|movie|901362||"
+          "memo": {
+            "apiPath": "fstream/movie/901362",
+            "type": "movie",
+            "tmdbId": "901362",
+            "season": "",
+            "episode": ""
+          }
         }
       },
       "contract": {

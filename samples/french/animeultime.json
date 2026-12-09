@@ -89,7 +89,43 @@
       "input": {
         "hoster": {
           "hosterName": "Anime-Heart",
-          "internalData": "{\"480p\":{\"mp4\":{\"url\":\"https://strhq-fr.anime-ultime.net/5MdyqTx0RJiDGgt41yJ_aQ/1792991676%2Ff0b714150ac3024cdf28c44f61827614faf776f44375a75041f62d6fb7638f00\",\"mime\":\"video/mp4\",\"codecs\":\"avc1.4D401E, mp4a.40.2\"}},\"title\":\"OAV 01\",\"prev\":null,\"next\":null,\"quality\":\"480p\",\"idfile\":30200,\"formats\":[\"480p\"],\"idfansub\":475,\"fansub_link\":\"<a target=\\\"_blank\\\" href=\\\"http://www.anime-heart.fr/\\\">Anime-Heart</a>\",\"idserie\":2991,\"playlist\":[{\"id\":30200,\"title\":\"OAV 01\",\"duration\":\"26:05\",\"fansub\":475,\"quality\":\"480p\",\"image\":\"https://img04.anime-ultime.net/naruto-oav-oav-1_poster.png\"}],\"fansub\":[{\"id\":475,\"fansub\":\"Anime-Heart\"}],\"fscollide\":0}"
+          "memo": {
+            "480p": {
+              "mp4": {
+                "url": "https://strhq-fr.anime-ultime.net/5MdyqTx0RJiDGgt41yJ_aQ/1792991676%2Ff0b714150ac3024cdf28c44f61827614faf776f44375a75041f62d6fb7638f00",
+                "mime": "video/mp4",
+                "codecs": "avc1.4D401E, mp4a.40.2"
+              }
+            },
+            "title": "OAV 01",
+            "prev": null,
+            "next": null,
+            "quality": "480p",
+            "idfile": 30200,
+            "formats": [
+              "480p"
+            ],
+            "idfansub": 475,
+            "fansub_link": "<a target=\"_blank\" href=\"http://www.anime-heart.fr/\">Anime-Heart</a>",
+            "idserie": 2991,
+            "playlist": [
+              {
+                "id": 30200,
+                "title": "OAV 01",
+                "duration": "26:05",
+                "fansub": 475,
+                "quality": "480p",
+                "image": "https://img04.anime-ultime.net/naruto-oav-oav-1_poster.png"
+              }
+            ],
+            "fansub": [
+              {
+                "id": 475,
+                "fansub": "Anime-Heart"
+              }
+            ],
+            "fscollide": 0
+          }
         }
       },
       "contract": {

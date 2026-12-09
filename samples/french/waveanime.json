@@ -93,7 +93,9 @@
       "input": {
         "hoster": {
           "hosterName": "WavePlayer (DASH)",
-          "internalData": "kHelvCFBtOz"
+          "memo": {
+            "url": "kHelvCFBtOz"
+          }
         }
       },
       "contract": {

@@ -94,7 +94,12 @@
         "hoster": {
           "hosterName": "(VOSTFR) Vidmoly",
           "hosterUrl": "https://ansembed.net/embed-ny7pyfpth68i.html",
-          "internalData": "vostfr|https://ansembed.net/embed-ny7pyfpth68i.html"
+          "memo": {
+            "lang": "vostfr",
+            "urls": [
+              "https://ansembed.net/embed-ny7pyfpth68i.html"
+            ]
+          }
         }
       },
       "contract": {

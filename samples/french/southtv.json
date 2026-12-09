@@ -106,7 +106,9 @@
       "input": {
         "hoster": {
           "hosterName": "SouthTV",
-          "internalData": "southpark/s1e1.mp4"
+          "memo": {
+            "url": "southpark/s1e1.mp4"
+          }
         }
       },
       "contract": {

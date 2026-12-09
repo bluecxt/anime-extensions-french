@@ -135,7 +135,18 @@
       "input": {
         "hoster": {
           "hosterName": "VOSTFR",
-          "internalData": "{\"seasonPath\":\"/catalogue/relife/saison1\",\"links\":[{\"lang\":\"vostfr\",\"host\":\"ansembed.net\",\"server\":\"Vidmoly\",\"id\":\"91806\",\"token\":\"2641.1795741200.1ca38e458ccf490eec17bd9f\"}]}"
+          "memo": {
+            "seasonPath": "/catalogue/relife/saison1",
+            "links": [
+              {
+                "lang": "vostfr",
+                "host": "ansembed.net",
+                "server": "Vidmoly",
+                "id": "91806",
+                "token": "2641.1795741200.1ca38e458ccf490eec17bd9f"
+              }
+            ]
+          }
         }
       },
       "contract": {
@@ -158,7 +169,7 @@
         "minCount": 1,
         "requireNonBlankFields": [
           "name",
-          "internaldata"
+          "memo"
         ]
       }
     },
@@ -175,7 +186,7 @@
         "minCount": 2,
         "requireNonBlankFields": [
           "name",
-          "internaldata"
+          "memo"
         ]
       }
     },
@@ -500,7 +511,17 @@
       "input": {
         "hoster": {
           "hosterName": "VOSTFR",
-          "internalData": "[{\"url\":\"https://ansembed.net/embed-1b8gwch0weq4.html\",\"lang\":\"vostfr\"}]"
+          "memo": {
+            "seasonPath": "",
+            "links": [
+              {
+                "lang": "vostfr",
+                "host": "ansembed.net",
+                "server": "Vidmoly",
+                "directUrl": "https://ansembed.net/embed-1b8gwch0weq4.html"
+              }
+            ]
+          }
         }
       },
       "contract": {
