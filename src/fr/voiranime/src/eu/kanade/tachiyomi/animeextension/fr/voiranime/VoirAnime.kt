@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.GET
@@ -20,19 +21,28 @@ import fr.bluecxt.core.utils.memoOf
 import fr.bluecxt.core.utils.memoString
 import fr.bluecxt.core.utils.safeRelativePath
 import keiyoushi.utils.parallelCatchingFlatMap
-import keiyoushi.utils.parseAs
-import keiyoushi.utils.toJsonString
+import keiyoushi.utils.parallelMap
 import keiyoushi.utils.useAsJsoup
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
+import org.jsoup.nodes.Document
 
 /** Clé `memo` des URLs de lecteurs lues pour une langue. */
 private const val MEMO_KEY_URLS = "urls"
 
 private val LANGUAGE_REGEX = Regex("""\b(VOSTFR|VF|VA|VO)\b""", RegexOption.IGNORE_CASE)
+
+/** Numéro d'une saison dans le titre de sa carte (« Saison 2 », « Partie 1 »). */
+private val SEASON_NUMBER_REGEX = Regex("""(?i)(?:saison|partie)\s*(\d+)""")
+
+/** Numéro d'un épisode dans le titre de sa carte. */
+private val EPISODE_NUMBER_REGEX = Regex("""(?i)(?:episode|épisode)\s*(\d+(?:\.\d+)?)""")
+
+/** Ancien format de lecteurs, embarqué en objet JS dans la page d'épisode. */
+private val READERS_JSON_REGEX = Regex("""const\s+readers\s*=\s*(\{.*?\});""")
 
 class VoirAnime : ConfigurableSource() {
     override val supportsRelatedAnime: Boolean = false
@@ -137,10 +147,35 @@ class VoirAnime : ConfigurableSource() {
     }
 
     // =========================== Anime Details ============================
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
-        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
-        val document = response.useAsJsoup()
 
+    /**
+     * Rafraîchit les métadonnées d'une fiche depuis sa page.
+     *
+     * @param anime fiche à rafraîchir.
+     */
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = refreshDetails(anime, loadAnimeDocument(anime))
+
+    /**
+     * Charge la page d'une fiche.
+     *
+     * C'est la ressource que les détails et les épisodes ont en commun : [getAnimeDetails] et
+     * [getEpisodeList] lisent la même URL, et [getAnimeEpisodeUpdate] ne la charge donc qu'une
+     * fois.
+     *
+     * @param anime fiche dont la page est lue.
+     */
+    private suspend fun loadAnimeDocument(anime: SAnime): Document = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess().useAsJsoup()
+
+    /**
+     * Applique à une fiche les métadonnées d'une page déjà chargée.
+     *
+     * Séparé de [getAnimeDetails] pour que [getAnimeEpisodeUpdate] partage une seule lecture de la
+     * page entre les détails et la liste d'épisodes.
+     *
+     * @param anime fiche à mettre à jour sur place.
+     * @param document page de la fiche.
+     */
+    private suspend fun refreshDetails(anime: SAnime, document: Document): SAnime {
         anime.title = document.selectFirst("h1.hero-title")?.text() ?: anime.title
         anime.description = document.selectFirst("div.synopsis-content")?.text()
             ?: document.selectFirst("p.synopsis")?.text()
@@ -160,34 +195,77 @@ class VoirAnime : ConfigurableSource() {
     }
 
     // ============================== Episodes ==============================
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
-        val document = response.useAsJsoup()
 
+    /**
+     * Liste les épisodes d'une fiche, depuis sa page et celles de ses saisons.
+     *
+     * @param anime fiche dont on veut les épisodes.
+     */
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = readEpisodes(loadAnimeDocument(anime))
+
+    /**
+     * Lit les épisodes d'une page de fiche déjà chargée.
+     *
+     * Séparé de [getEpisodeList] pour que [getAnimeEpisodeUpdate] réutilise la page lue pour les
+     * détails. Quand la fiche déclare des saisons, leurs pages sont indépendantes et lues en
+     * parallèle, dans l'ordre des cartes.
+     *
+     * @param document page de la fiche.
+     */
+    private suspend fun readEpisodes(document: Document): List<SEpisode> {
         val seasonCards = document.select("div.seasons-grid a.season-card")
-        if (seasonCards.isNotEmpty()) {
-            val episodes = mutableListOf<SEpisode>()
-            val multipleSeasons = seasonCards.size > 1
-            seasonCards.forEachIndexed { sIdx, seasonCard ->
-                val sUrl = seasonCard.safeRelativePath() ?: return@forEachIndexed
-                val sTitle = seasonCard.selectFirst("h3.season-title")?.text() ?: "Saison ${sIdx + 1}"
-                val sNum = Regex("""(?i)(?:saison|partie)\s*(\d+)""").find(sTitle)?.groupValues?.get(1)?.toIntOrNull() ?: (sIdx + 1)
-                val sDoc = client.newCall(GET("$baseUrl$sUrl", headers)).awaitSuccess().useAsJsoup()
-                val sEpisodes = parseEpisodesFromDoc(sDoc, if (multipleSeasons) sNum else null)
-                episodes.addAll(sEpisodes)
-            }
-            return episodes.asReversed()
+        if (seasonCards.isEmpty()) return parseEpisodesFromDoc(document, null).asReversed()
+
+        val multipleSeasons = seasonCards.size > 1
+        val seasons = seasonCards.mapIndexedNotNull { index, card ->
+            val path = card.safeRelativePath() ?: return@mapIndexedNotNull null
+            val title = card.selectFirst("h3.season-title")?.text() ?: "Saison ${index + 1}"
+            val number = SEASON_NUMBER_REGEX.find(title)?.groupValues?.get(1)?.toIntOrNull() ?: (index + 1)
+            path to number
         }
 
-        return parseEpisodesFromDoc(document, null).asReversed()
+        return seasons.parallelMap { (path, number) ->
+            val seasonDocument = client.newCall(GET("$baseUrl$path", headers)).awaitSuccess().useAsJsoup()
+            parseEpisodesFromDoc(seasonDocument, if (multipleSeasons) number else null)
+        }.flatten().asReversed()
     }
 
-    private fun parseEpisodesFromDoc(document: org.jsoup.nodes.Document, seasonNumber: Int?): List<SEpisode> {
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * Les deux méthodes lisent la même page de fiche : elle n'est chargée qu'une seule fois, puis
+     * partagée par [refreshDetails] et [readEpisodes]. Les drapeaux sont respectés strictement :
+     *  - les deux à `false` : aucun appel réseau, arguments renvoyés tels quels ;
+     *  - [fetchDetails] à `false` : la fiche fournie n'est pas modifiée ;
+     *  - [fetchEpisodes] à `false` : la page n'est lue que pour les détails, et la liste fournie
+     *    est renvoyée telle quelle.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        // One page read for both halves: the hero block and the episode grid are on the same page.
+        val document = loadAnimeDocument(anime)
+        val updatedAnime = if (fetchDetails) refreshDetails(anime, document) else anime
+        val updatedEpisodes = if (fetchEpisodes) readEpisodes(document) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
+    }
+
+    private fun parseEpisodesFromDoc(document: Document, seasonNumber: Int?): List<SEpisode> {
         val sPrefix = if (seasonNumber != null) "[S$seasonNumber] " else ""
         return document.select("div.episodes-grid a.episode-card").mapNotNull { card ->
             val path = card.safeRelativePath() ?: return@mapNotNull null
             val rawTitle = card.selectFirst("h3.episode-title")?.text()?.trim() ?: "Episode"
-            val epNumStr = Regex("""(?i)(?:episode|épisode)\s*(\d+(?:\.\d+)?)""").find(rawTitle)?.groupValues?.get(1) ?: "1"
+            val epNumStr = EPISODE_NUMBER_REGEX.find(rawTitle)?.groupValues?.get(1) ?: "1"
             val langs = card.select(".episode-langs span, .lang-badge")
                 .map { it.text().trim().uppercase() }
                 .filter { it.isNotBlank() }
@@ -229,7 +307,7 @@ class VoirAnime : ConfigurableSource() {
 
         // Ancien format : objet JS `const readers = {...};`
         val html = document.html()
-        val readersJson = Regex("""const\s+readers\s*=\s*(\{.*?\});""").find(html)?.groupValues?.get(1)
+        val readersJson = READERS_JSON_REGEX.find(html)?.groupValues?.get(1)
             ?: return emptyList()
 
         val json = JSONObject(readersJson)
