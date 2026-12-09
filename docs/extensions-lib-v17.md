@@ -501,7 +501,7 @@ raison expliquée plus bas.
 | 0 — bump + build-logic + metadata | **fait** | `9869890a` |
 | 0 — socle strict `core.Source` | **fait** | `9869890a` |
 | 0 — payloads `internalData` → `memo` | **fait** (17 fichiers) | `9869890a` |
-| 1 — API combinée | **partiel** : anime-sama ; bridge générique ailleurs | `04438d2e` |
+| 1 — API combinée | **fait** sur les 19 sources (dont `BaseMovix` et `FrenchManga`) | `04438d2e`, `ae27f640`…`1b1f09e5` |
 | 2 — anime-sama « à venir / 0 épisode » | **fait** | `63085ac1` |
 | 3 — animés liés | **fait** sur anime-sama, `false` ailleurs | `78f9d02e` |
 | 4 — statuts `UPCOMING`/`ON_HIATUS`/`CANCELLED` | **fait** | `f95b04b5` |
@@ -548,11 +548,9 @@ raison expliquée plus bas.
   `video.internalData` mais **accepte** `Video(internalData = …)` : c'est le
   contrat runtime `memoOnly` du harnais, pas le compilateur, qui garantit la
   fin de la migration. À retenir pour toute revue de code.
-- **API combinée non implémentée partout** : le bridge de `core.Source`
-  respecte déjà les drapeaux, et l'expérience de `sb-extensions-source` (0
-  source surclassée) montre que l'app s'en accommode. Seule anime-sama gagne
-  vraiment quelque chose (une lecture de hub au lieu de deux), donc seule
-  anime-sama surcharge.
+- ~~API combinée non implémentée partout~~ : **corrigé, elle est implémentée
+  partout** (cf. §12). Le bridge de `core.Source` reste le défaut pour toute
+  source qui ne surcharge pas, mais plus aucune source de `src/fr` n'en dépend.
 - **Pas de `memo` sur `SAnime`/`SEpisode`** : `SAnime.memo` n'est pas persisté
   par AniZen, une logique inter-sessions dessus serait un piège. Le `memo` de
   `Hoster`/`Video` est éphémère par nature (reconstruit à chaque appel).
@@ -607,3 +605,70 @@ session de travail à part entière et pas une fin de branche.
    dérive de contenu sur les snapshots.
 5. **Phase 1 étendue** (optionnelle) et **phase 7** (torrent) si le besoin se
    confirme.
+
+## 12. Phase 1 — API combinée sur toutes les sources
+
+Dix-neuf sources surclassent `getAnimeEpisodeUpdate` (les deux `Torrentio`
+n'ont pas d'épisodes, `extensiontest` est `.ignore`). Le travail a été mené en
+quatre lots parallèles sur des worktrees isolés, puis fusionné.
+
+### 12.1 Ce que chaque source partage
+
+| Source | Ressource commune | Requêtes évitées par refresh `true/true` |
+|---|---|---|
+| `animesama` | page du hub | 1 lecture de hub (et le cas « à venir ») |
+| `adkami` | page Jsoup de la fiche | 1 GET |
+| `voiranime` | page Jsoup de la fiche | 1 GET |
+| `dessinanime` | page de l'œuvre | 1 GET |
+| `papadustream` | page de la fiche | 1 GET |
+| `wiflix` | page de la fiche | 1 GET |
+| `animesamafan` | page de l'œuvre | 1 GET |
+| `animoflix` | page de l'œuvre | 1 GET |
+| `frenchanime` | page de l'œuvre | 1 GET |
+| `waveanime` | `GET /api/series/{id}` | 1 GET |
+| `southtv` | enregistrement TMDB | 1 lecture TMDB |
+| `movix` / `MovixAnime` | document TMDB (mémoïsé par session) | 1 GET TMDB |
+| `franime` | résolution dans le catalogue local | 0 réseau, 1 scan et 1 chaîne TMDB en moins |
+| `animeultime` | rien (2 POST distincts) | 0, mais les 2 POST partent **en parallèle** |
+| `frenchstream` | rien (3 endpoints) | 0, mais 3 GET en parallèle au lieu de 2 séries |
+| `frenchmanga` | rien (page + API TMDB) | 0, séquentiel conservé |
+| `lesporoiniens` | rien (détails déjà portés par la fiche) | 0 |
+| `voirdrama` | rien depuis le module : `Madara` lit la page | 0 (le gain serait dans `lib-multisrc`) |
+
+### 12.2 Contrat vérifié, source par source
+
+Pour chacune : `true/true` et `false/true` renvoient **le même nombre
+d'épisodes** (comparaison des tableaux, pas seulement du compte) ;
+`false/*` renvoie une fiche **identique** à l'entrée (aucune mutation, donc
+`fetchDetails=false` ne salit pas l'objet de l'application) ; `false/false`
+n'émet **aucune** requête (prouvé par le journal d'un serveur local pour
+`adkami`, `voiranime`, `lesporoiniens`, `waveanime`, `animesamafan` : 3 GET
+pour 4 combinaisons, contre 4 avec le bridge).
+
+Le harnais porte ce contrat : `episodeUpdateConsistency` (harnais ≥ 0.1.2),
+activé par `--strict`. Les 19 suites `samples/v17/*.json` l'assertent avec
+`minCount: 4`, sans snapshot d'épisodes (640 Ko de contenu vivant remplacés
+par 116 Ko de contrats).
+
+Deux modules ne sont pas prouvables en direct : `waveanime` (le site répond
+502) et `animesamafan` (Cloudflare) ont une fixture locale committée sous
+`samples/v17/fixtures/`, servie en `http.server` et atteinte par la préférence
+`preferred_baseUrl` — c'est ce qui a révélé que le harnais ne liait les
+préférences qu'à l'instanciation (corrigé en 0.1.2).
+
+### 12.3 Effet de bord utile
+
+`wiflix` a été trouvé sur un domaine mort : `flemmix.uno` renvoie une page de
+redirection vers un domaine de parking, l'adresse officielle est
+`flemmix.bio`. Corrigé (`fix(wiflix)`), la suite passe de 0/5 à 5/5.
+
+### 12.4 Ce qui reste hors de la phase 1
+
+- `Madara` (`lib-multisrc`) pourrait lire la page une seule fois pour `voirdrama`
+  et tous ses futurs multisrc : non fait, pour ne pas toucher la bibliothèque
+  partagée dans le même mouvement.
+- `frenchstream` et `animeultime` ont gagné du **parallélisme**, pas des
+  requêtes : le temps mural baisse, le nombre d'appels est inchangé.
+- L'ordre de priorité des exceptions peut changer quand deux appels partent en
+  parallèle (frenchstream) : le premier échec qui remonte n'est plus
+  systématiquement celui des détails.
