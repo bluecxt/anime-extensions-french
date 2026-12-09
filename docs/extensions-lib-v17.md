@@ -328,7 +328,7 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 
 - [ ] Bump `aniyomi-lib = v17` (branche uniquement)
 - [ ] `PluginExtensionLegacy` : `versionName = "17.$versionCode"` + meta-data `aniyomix.extensionLib = 17`
-- [ ] Socle strict dans `core.Source` (`supportsRelatedAnime`, `getRelatedAnimeList`, `getAnimeEpisodeUpdate`, `getAnimeSeasonUpdate`)
+- [ ] Socle strict : `supportsRelatedAnime` **abstrait** dans `core.Source` + `override val supportsRelatedAnime = false` dans les 21 extensions ; `getRelatedAnimeList = emptyList()` par défaut ; bridge `getAnimeEpisodeUpdate`/`getAnimeSeasonUpdate`
 - [ ] Helper `memo` dans `core` + migration des 21 fichiers
 - [ ] `grep -rn "internalData" src core` = 0, build vert
 - [ ] Tests : `samples/french/animesama.json` + autres samples verts
@@ -348,7 +348,7 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 - ~~Metadata de lib~~ : **tranché → `aniyomix.extensionLib = 17` seul**, pas d'alias `tachiyomix.` (repo moderne, aucun fork visé ne l'utilise).
 - ~~Index~~ : **tranché → on garde `index.min.json` + `repo.json` comme backup**, et on ajoute le **store v2** (`index.pb` protobuf + jumeau JSON) pointé par `repo.json.index_v2`, avec `extensionLib` rempli (cf. §3 bis).
 - ~~Gzip de l'index~~ : à trancher avec le store v2 (Animiru décompresse le gzip avant de sniffer le format, donc les deux marchent).
-- **`supportsRelatedAnime`/`getRelatedAnimeList`** : à trancher (cf. §9 point 1) — flag abstrait dans `core.Source` (explicite, 21 lignes) vs défaut dans `core.Source`.
+- ~~`supportsRelatedAnime`/`getRelatedAnimeList`~~ : **tranché → (c)** : `supportsRelatedAnime` **abstrait** dans `core.Source` (une ligne explicite par extension, vérifiée par le compilateur), `getRelatedAnimeList` avec défaut `emptyList()` dans `core.Source`.
 - Animés liés : inclure un groupe « Saisons » pour anime-sama, ou seulement le bloc « Voir aussi » du site ?
 - Torrent : dans le périmètre de cette branche, ou branche séparée ?
 
@@ -398,7 +398,7 @@ Animiru (`data/.../extension/service/ExtensionStoreService.kt`) :
 - Le vrai choix est **de conception** : la lib v17 rend `supportsRelatedAnime` **abstrait**. Il faut donc que *quelqu'un* l'implémente. Trois niveaux possibles :
   - **(a) implicite** : `core.Source` fournit `supportsRelatedAnime = false` + `getRelatedAnimeList = emptyList()`. Zéro travail par extension, mais le choix n'est visible nulle part.
   - **(b) explicite** : `core.Source` redéclare les deux en `abstract`. Chaque extension doit donc écrire deux lignes (`supportsRelatedAnime = false`, `getRelatedAnimeList = emptyList()`), et le compilateur **force** la décision ; on les remplace par la vraie implémentation quand une source a des relations. Coût : 21 × 2 lignes.
-  - **(c) hybride** (recommandé) : `supportsRelatedAnime` **abstrait** dans `core.Source` (la décision est explicite et vérifiée par le compilateur, une ligne par extension), et `getRelatedAnimeList` avec un défaut `emptyList()` dans `core.Source` (c'est une donnée, pas une décision ; forcer son écriture 21 fois quand le flag vaut `false` produit du code mort).
+  - **(c) hybride** (choisi) : `supportsRelatedAnime` **abstrait** dans `core.Source` (la décision est explicite et vérifiée par le compilateur, une ligne par extension), et `getRelatedAnimeList` avec un défaut `emptyList()` dans `core.Source` (c'est une donnée, pas une décision ; forcer son écriture 21 fois quand le flag vaut `false` produit du code mort).
 - Contre-argument à (c) : si une extension passe `supportsRelatedAnime = true` et oublie d'implémenter la liste, elle renverra silencieusement une liste vide. Avec (b), le compilateur l'aurait forcée à écrire quelque chose — mais « quelque chose » peut aussi être `emptyList()`. Le vrai garde-fou reste un test par extension.
 
 **2. `aniyomix.extensionLib` vs `tachiyomix.extensionLib`**
