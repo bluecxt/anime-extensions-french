@@ -7,6 +7,7 @@ import android.util.Log
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.multisrc.madara.Madara
@@ -123,6 +124,41 @@ class VoirDrama : Madara("VoirDrama", "https://voirdrama.to", "fr") {
         val hasVf = itHasVf(url)
 
         parseEpisodes(document, hasVf)
+    }
+
+    // ================== Combined details and episodes refresh ==================
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * La fiche et la liste d'épisodes sortent de la même page, mais sa lecture et son découpage
+     * appartiennent à [Madara] : `getAnimeDetails` y charge le document que [getEpisodeList]
+     * recharge ensuite, sans exposer de variante prenant le document. Rien n'est donc partageable
+     * depuis ce module, et la surcharge enchaîne les deux appels existants en respectant
+     * strictement les drapeaux :
+     *  - les deux à `false` : les arguments sont renvoyés tels quels, sans aucune requête ;
+     *  - [fetchDetails] à `false` : la fiche fournie est renvoyée intacte ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle.
+     *
+     * Le gain d'un seul aller-retour suppose que `lib-multisrc/madara` expose un
+     * `refreshDetails(anime, document)` ; il est décrit dans le rapport de la migration plutôt que
+     * dupliqué ici.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+        val updatedAnime = if (fetchDetails) getAnimeDetails(anime) else anime
+        val updatedEpisodes = if (fetchEpisodes) getEpisodeList(updatedAnime) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     private fun parseEpisodes(document: Document, hasVf: Boolean): List<SEpisode> = document.select("li.wp-manga-chapter").mapNotNull { element ->

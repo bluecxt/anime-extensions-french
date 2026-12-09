@@ -1,0 +1,274 @@
+{
+    "name": "VoirDrama combined refresh",
+    "extension": "eu.kanade.tachiyomi.animeextension.fr.voirdrama.VoirDrama",
+    "tests": [
+        {
+            "name": "Four flag combinations",
+            "target": "GET_ANIME_EPISODE_UPDATE",
+            "input": {
+                "anime": {
+                    "url": "/drama/the-glory/",
+                    "title": "The Glory"
+                },
+                "episodes": []
+            },
+            "contract": {
+                "noStub": true
+            },
+            "expected": {
+                "episodeUpdates": [
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "/drama/the-glory/",
+                            "title": "The Glory",
+                            "author": "Netflix",
+                            "description": "Dec 30, 2022\nC’est une triste histoire de vengeance qui commence avec un rêvant de devenir architecte, Moon Dong Eun. Cependant, Dong Eun a dû abandonner l’école après avoir subi des violences à l’école. Des années plus tard, le coupable se marie et a un fils. Une fois l’enfant à l’école primaire, l’ancienne victime devient alors son professeure d’école et entame sa vengeance sur les auteurs et les spéctateurs de cette période d’intimidation.",
+                            "genre": "Drame, Mélodrame, Thriller",
+                            "status": 2,
+                            "thumbnailUrl": "http://voirdrama.to/wp-content/uploads/2023/01/thumb_63b4629749214.jpg",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        },
+                        "episodes": [
+                            {
+                                "url": "/drama/the-glory/the-glory-16-vostfr/",
+                                "name": "Épisode 16",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-15-vostfr/",
+                                "name": "Épisode 15",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-14-vostfr/",
+                                "name": "Épisode 14",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-13-vostfr/",
+                                "name": "Épisode 13",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-12-vostfr/",
+                                "name": "Épisode 12",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-11-vostfr/",
+                                "name": "Épisode 11",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-10-vostfr/",
+                                "name": "Épisode 10",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-09-vostfr/",
+                                "name": "Épisode 09",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-08-vostfr/",
+                                "name": "Épisode 08",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-07-vostfr/",
+                                "name": "Épisode 07",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-06-vostfr/",
+                                "name": "Épisode 06",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-05-vostfr/",
+                                "name": "Épisode 05",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-04-vostfr/",
+                                "name": "Épisode 04",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-03-vostfr/",
+                                "name": "Épisode 03",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-02-vostfr/",
+                                "name": "Épisode 02",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-01-vostfr/",
+                                "name": "Épisode 01",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "/drama/the-glory/",
+                            "title": "The Glory",
+                            "author": "Netflix",
+                            "description": "Dec 30, 2022\nC’est une triste histoire de vengeance qui commence avec un rêvant de devenir architecte, Moon Dong Eun. Cependant, Dong Eun a dû abandonner l’école après avoir subi des violences à l’école. Des années plus tard, le coupable se marie et a un fils. Une fois l’enfant à l’école primaire, l’ancienne victime devient alors son professeure d’école et entame sa vengeance sur les auteurs et les spéctateurs de cette période d’intimidation.",
+                            "genre": "Drame, Mélodrame, Thriller",
+                            "status": 2,
+                            "thumbnailUrl": "http://voirdrama.to/wp-content/uploads/2023/01/thumb_63b4629749214.jpg",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        }
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "/drama/the-glory/",
+                            "title": "The Glory",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        },
+                        "episodes": [
+                            {
+                                "url": "/drama/the-glory/the-glory-16-vostfr/",
+                                "name": "Épisode 16",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-15-vostfr/",
+                                "name": "Épisode 15",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-14-vostfr/",
+                                "name": "Épisode 14",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-13-vostfr/",
+                                "name": "Épisode 13",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-12-vostfr/",
+                                "name": "Épisode 12",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-11-vostfr/",
+                                "name": "Épisode 11",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-10-vostfr/",
+                                "name": "Épisode 10",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-09-vostfr/",
+                                "name": "Épisode 09",
+                                "dateUpload": 1678402800000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-08-vostfr/",
+                                "name": "Épisode 08",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-07-vostfr/",
+                                "name": "Épisode 07",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-06-vostfr/",
+                                "name": "Épisode 06",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-05-vostfr/",
+                                "name": "Épisode 05",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-04-vostfr/",
+                                "name": "Épisode 04",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-03-vostfr/",
+                                "name": "Épisode 03",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-02-vostfr/",
+                                "name": "Épisode 02",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            },
+                            {
+                                "url": "/drama/the-glory/the-glory-01-vostfr/",
+                                "name": "Épisode 01",
+                                "dateUpload": 1672700400000,
+                                "scanlator": "VOSTFR, VF"
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "/drama/the-glory/",
+                            "title": "The Glory",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}
