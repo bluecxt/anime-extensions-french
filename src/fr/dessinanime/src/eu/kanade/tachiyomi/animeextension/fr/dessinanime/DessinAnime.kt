@@ -18,6 +18,7 @@ import eu.kanade.tachiyomi.animesource.model.FetchType.Episodes
 import eu.kanade.tachiyomi.animesource.model.FetchType.Seasons
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.GET
@@ -334,13 +335,34 @@ class DessinAnime : ConfigurableSource() {
 
     // ============================ Details =============================
 
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = refreshDetails(anime, loadWorkPage(anime.url))
+
+    /**
+     * Charge la page d'une œuvre et résout ses fragments Suspense.
+     *
+     * La même page porte les métadonnées et les épisodes : [getAnimeDetails], [getEpisodeList] et
+     * [getAnimeEpisodeUpdate] la lisent par ici.
+     *
+     * @param path chemin de l'œuvre, tel qu'il est stocké dans la fiche.
+     * @throws TurnstileChallengeException quand Cloudflare refuse la page.
+     * @throws RateLimitException quand le site limite l'extension.
+     * @throws ContentUnavailableException quand la page a disparu.
+     */
+    private suspend fun loadWorkPage(path: String): Document = parse(loadPage(path), "$baseUrl$path").apply { resolveSuspense() }
+
+    /**
+     * Applique à une fiche les métadonnées de sa page déjà chargée.
+     *
+     * Séparé de [getAnimeDetails] pour que [getAnimeEpisodeUpdate] partage une seule lecture de la
+     * fiche entre les détails et la liste d'épisodes.
+     *
+     * @param anime fiche à mettre à jour sur place.
+     * @param soup page de l'œuvre, déjà analysée et résolue.
+     */
+    private fun refreshDetails(anime: SAnime, soup: Document): SAnime {
         val pathSegments = anime.url.removePrefix("/").split("/").filter { it.isNotEmpty() }
         val targetSeasonNum = pathSegments.getOrNull(2)?.toIntOrNull()
         val isSeasonPage = targetSeasonNum != null
-
-        val url = "$baseUrl${anime.url}"
-        val soup = parse(loadPage(anime.url), url).apply { resolveSuspense() }
 
         val posterDto = soup.extractNextJs<DessinAnimePosterDto> {
             it is JsonObject && it.jsonObject["variant"]?.jsonPrimitive?.contentOrNull == "poster"
@@ -456,10 +478,24 @@ class DessinAnime : ConfigurableSource() {
     // ============================ Episodes =============================
 
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val document = loadPage(anime.url)
-        val soup = parse(document, "$baseUrl${anime.url}").apply { resolveSuspense() }
+        val html = loadPage(anime.url)
+        val soup = parse(html, "$baseUrl${anime.url}").apply { resolveSuspense() }
+        return readEpisodes(anime, html, soup)
+    }
 
-        if (anime.url.contains("/movie/") || document.contains("\"mediaType\":\"MOVIE\"")) {
+    /**
+     * Lit les épisodes d'une fiche depuis sa page déjà chargée.
+     *
+     * Séparé de [getEpisodeList] pour que [getAnimeEpisodeUpdate] réutilise la page lue pour les
+     * détails. Le film et les œuvres sans script Next.js retombent sur le HTML, qui peut demander
+     * la première saison en plus.
+     *
+     * @param anime fiche dont on veut les épisodes.
+     * @param html corps de la page de la fiche, tel que servi.
+     * @param soup page de l'œuvre, déjà analysée et résolue.
+     */
+    private suspend fun readEpisodes(anime: SAnime, html: String, soup: Document): List<SEpisode> {
+        if (anime.url.contains("/movie/") || html.contains("\"mediaType\":\"MOVIE\"")) {
             return buildMovie(anime)
         }
 
@@ -484,6 +520,42 @@ class DessinAnime : ConfigurableSource() {
         }
 
         return parseHtmlEpisodes(soup, anime)
+    }
+
+    // ================== Combined details and episodes refresh ==================
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * La fiche et les épisodes sortent de la même page : elle n'est lue qu'une fois, puis
+     * [refreshDetails] et [readEpisodes] partagent le document. Les drapeaux sont respectés
+     * strictement :
+     *  - les deux à `false` : les arguments sont renvoyés tels quels, sans aucune requête ;
+     *  - [fetchDetails] à `false` : la fiche fournie est renvoyée intacte ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle.
+     *
+     * Une œuvre sans épisode publié peut demander la première saison en plus, comme dans
+     * [getEpisodeList].
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val html = loadPage(anime.url)
+        val soup = parse(html, "$baseUrl${anime.url}").apply { resolveSuspense() }
+
+        val updatedAnime = if (fetchDetails) refreshDetails(anime, soup) else anime
+        val updatedEpisodes = if (fetchEpisodes) readEpisodes(updatedAnime, html, soup) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     private suspend fun parseHtmlEpisodes(soup: Document, anime: SAnime): List<SEpisode> {
