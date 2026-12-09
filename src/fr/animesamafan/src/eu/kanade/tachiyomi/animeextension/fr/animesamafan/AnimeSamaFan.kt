@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.GET
@@ -37,6 +38,15 @@ private const val MIN_TITLE_LENGTH = 3
 private const val MAX_SEASON_NUMBER = 20
 private const val SEASON_SENTINEL_MOVIE = -2.0
 private const val MIN_EPISODE_SUMMARIES = 5
+
+/** Suffixe de saison retiré du titre d'affichage (« - Saison 2 », « Saison 2 »). */
+private val SEASON_SUFFIX_REGEX = Regex("(?i)\\s*-\\s*Saison.*|\\s*Saison.*")
+
+/** Titre de page réduit à « Saison N », sans nom d'œuvre. */
+private val SEASON_ONLY_TITLE_REGEX = Regex("(?i)^Saison\\s*\\d+$")
+
+/** Préfixe numérique d'un slug d'identifiant (`991-death-note`). */
+private val NUMERIC_SLUG_PREFIX_REGEX = Regex("^\\d+-")
 
 class AnimeSamaFan : ConfigurableSource() {
     override val supportsRelatedAnime: Boolean = false
@@ -186,10 +196,31 @@ class AnimeSamaFan : ConfigurableSource() {
     }
 
     // ================== Details ==================
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
-        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
-        val document = response.useAsJsoup()
 
+    /**
+     * Charge la page d'une œuvre.
+     *
+     * Détails, saisons et liste d'épisodes partent tous de cette même page :
+     * [getAnimeEpisodeUpdate] ne la lit donc qu'une fois pour les deux moitiés du rafraîchissement.
+     *
+     * @param path chemin relatif de la page, tel que porté par `SAnime.url`.
+     * @return le document de la page, détaché de la réponse HTTP.
+     */
+    private suspend fun loadDetailsPage(path: String): Document = client.newCall(GET("$baseUrl$path", headers)).awaitSuccess().useAsJsoup()
+
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = applyDetails(anime, loadDetailsPage(anime.url))
+
+    /**
+     * Applique à une fiche les métadonnées de sa page déjà chargée.
+     *
+     * Pose aussi le type de lecture (`fetch_type`) et la sentinelle de saison lus par l'application :
+     * la page hub déclenche le mode saisons, une page de saison le mode épisodes.
+     *
+     * @param anime fiche mise à jour sur place.
+     * @param document page de l'œuvre, telle que renvoyée par [loadDetailsPage].
+     * @return la fiche mise à jour.
+     */
+    private suspend fun applyDetails(anime: SAnime, document: Document): SAnime {
         val docTitle = document.selectFirst("h1.anime-title")?.text()?.trim()
             ?: document.selectFirst("h1.season-title")?.text()?.trim()
 
@@ -210,7 +241,7 @@ class AnimeSamaFan : ConfigurableSource() {
         val isAlreadySeason = anime.url.contains("saison-", ignoreCase = true) || (sNum > 1 && document.selectFirst(".seasons-grid") == null)
 
         // Use Core Engine for title optimization
-        anime.coreOptimizeDisplayTitle(pageTitle, pageTitle.replace(Regex("(?i)\\s*-\\s*Saison.*|\\s*Saison.*"), "").trim())
+        anime.coreOptimizeDisplayTitle(pageTitle, pageTitle.replace(SEASON_SUFFIX_REGEX, "").trim())
         // AniZen bypass: Force SEASON_SENTINEL_MOVIE to totally disable auto-labeling and use our provided title
         anime.coreSetSeasonNumber(SEASON_SENTINEL_MOVIE)
 
@@ -234,8 +265,8 @@ class AnimeSamaFan : ConfigurableSource() {
 
     private fun resolvePageTitle(pageTitle: String, animeId: String): String {
         // If title is just "Saison X", try to get the real name from the URL slug
-        if (pageTitle.matches(Regex("(?i)^Saison\\s*\\d+$")) || pageTitle.length < MIN_TITLE_LENGTH) {
-            val slug = animeId.replace(Regex("^\\d+-"), "").replace("-", " ").trim()
+        if (pageTitle.matches(SEASON_ONLY_TITLE_REGEX) || pageTitle.length < MIN_TITLE_LENGTH) {
+            val slug = animeId.replace(NUMERIC_SLUG_PREFIX_REGEX, "").replace("-", " ").trim()
             if (slug.isNotBlank() && slug != "anime") return slug
         }
         return pageTitle
@@ -341,22 +372,33 @@ class AnimeSamaFan : ConfigurableSource() {
     }
 
     // ================== Episodes ==================
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val initialPath = anime.url
-        Log.d("AnimeSamaFan", "getEpisodeList: initialPath='$initialPath'")
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = readEpisodes(anime, anime.url, loadDetailsPage(anime.url))
 
-        val initialDoc = client.newCall(GET("$baseUrl$initialPath", headers)).awaitSuccess().useAsJsoup()
+    /**
+     * Construit la liste d'épisodes depuis la page d'œuvre déjà chargée.
+     *
+     * Quand la page est un hub sans carte d'épisode mais avec une grille de saisons, la première
+     * saison est chargée et analysée à la place, pour ne pas renvoyer une liste vide sur un animé
+     * à saison unique. Le décalage des numéros est ensuite calculé sur les onglets de saisons.
+     *
+     * @param anime fiche fournissant le titre de repli.
+     * @param initialPath chemin de la page déjà chargée.
+     * @param initialDocument page d'œuvre, telle que renvoyée par [loadDetailsPage].
+     * @return les épisodes du plus récent au plus ancien.
+     */
+    private suspend fun readEpisodes(anime: SAnime, initialPath: String, initialDocument: Document): List<SEpisode> {
+        Log.d("AnimeSamaFan", "getEpisodeList: initialPath='$initialPath'")
 
         // If it's a hub page with no episodes but has a seasons grid, follow the first one
         // (Avoids aggregation but ensures we find episodes for single-season animes)
-        val episodeCards = initialDoc.select("a.episode-card, .episodes-grid a, .episodes-list a, .episode-item")
-        val gridCards = initialDoc.select(".seasons-grid a.season-card")
+        val episodeCards = initialDocument.select("a.episode-card, .episodes-grid a, .episodes-list a, .episode-item")
+        val gridCards = initialDocument.select(".seasons-grid a.season-card")
 
         val (doc, path) = if (episodeCards.isEmpty() && gridCards.isNotEmpty()) {
             val firstUrl = gridCards.firstOrNull()?.safeRelativePath() ?: initialPath
-            client.newCall(GET("$baseUrl$firstUrl", headers)).awaitSuccess().useAsJsoup() to firstUrl
+            loadDetailsPage(firstUrl) to firstUrl
         } else {
-            initialDoc to initialPath
+            initialDocument to initialPath
         }
 
         val pageTitle = doc.selectFirst("h1.season-title")?.text()
@@ -388,6 +430,34 @@ class AnimeSamaFan : ConfigurableSource() {
 
         return parseEpisodesFromDocument(doc, baseTitle, finalOffset, finalOavOffset, finalTargetSNum)
             .sortedByDescending { it.episode_number }
+    }
+
+    /**
+     * Rafraîchit en une seule lecture d'épisodes et de détails (extensions-lib 17).
+     *
+     * Détails et liste d'épisodes partent de la même page d'œuvre : elle n'est chargée qu'une fois
+     * dès que l'un des deux drapeaux est vrai, et pas du tout quand les deux sont faux. Les détails
+     * sont appliqués avant les épisodes, comme dans l'enchaînement qu'ils remplacent — le titre
+     * optimisé sert de repli au parsing.
+     *
+     * @param anime fiche à rafraîchir ; laissée intacte quand [fetchDetails] est faux.
+     * @param episodes épisodes déjà connus, renvoyés tels quels quand [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche (et son `fetch_type`).
+     * @param fetchEpisodes demande la liste des épisodes.
+     * @return la fiche et les épisodes rafraîchis selon les drapeaux.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val document = loadDetailsPage(anime.url)
+        val updatedAnime = if (fetchDetails) applyDetails(anime, document) else anime
+        val updatedEpisodes = if (fetchEpisodes) readEpisodes(updatedAnime, updatedAnime.url, document) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     private fun extractEmbeddedPlayerUrl(document: Document): String? {

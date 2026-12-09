@@ -1,0 +1,80 @@
+{
+  "name": "AnimeSamaFan combined refresh",
+  "extension": "eu.kanade.tachiyomi.animeextension.fr.animesamafan.AnimeSamaFan",
+  "tests": [
+    {
+      "name": "Four flag combinations",
+      "target": "GET_ANIME_EPISODE_UPDATE",
+      "input": {
+        "anime": {
+          "url": "/anime/991-death-note-1.html",
+          "title": "Death Note"
+        },
+        "episodes": []
+      },
+      "contract": {
+        "noStub": true
+      },
+      "expected": {
+        "episodeUpdates": [
+          {
+            "fetchDetails": true,
+            "fetchEpisodes": true,
+            "anime": {
+              "url": "/anime/991-death-note-1.html",
+              "title": "Death Note",
+              "artist": "Madhouse, Nippon Television Network Corporation, D.N. Dream Partners, VAP, Shueisha",
+              "author": "井上敏樹, Takeshi Obata, 荒木哲郎, 大場つぐみ",
+              "description": "Date de sortie : 2006-10-04\n\nUn lycéen intelligent part en croisade secrète pour éliminer les criminels du monde après avoir découvert un cahier capable de tuer toute personne dont le nom y est écrit.",
+              "genre": "Animation, Mystère, Science-Fiction & Fantastique",
+              "status": 2,
+              "thumbnailUrl": "https://image.tmdb.org/t/p/w500/chnG4pYo89weaBjXHJWvW68E35B.jpg",
+              "fetchType": "Episodes",
+              "seasonNumber": -2.0,
+              "initialized": false
+            }
+          },
+          {
+            "fetchDetails": true,
+            "fetchEpisodes": false,
+            "anime": {
+              "url": "/anime/991-death-note-1.html",
+              "title": "Death Note",
+              "artist": "Madhouse, Nippon Television Network Corporation, D.N. Dream Partners, VAP, Shueisha",
+              "author": "井上敏樹, Takeshi Obata, 荒木哲郎, 大場つぐみ",
+              "description": "Date de sortie : 2006-10-04\n\nUn lycéen intelligent part en croisade secrète pour éliminer les criminels du monde après avoir découvert un cahier capable de tuer toute personne dont le nom y est écrit.",
+              "genre": "Animation, Mystère, Science-Fiction & Fantastique",
+              "status": 2,
+              "thumbnailUrl": "https://image.tmdb.org/t/p/w500/chnG4pYo89weaBjXHJWvW68E35B.jpg",
+              "fetchType": "Episodes",
+              "seasonNumber": -2.0,
+              "initialized": false
+            }
+          },
+          {
+            "fetchDetails": false,
+            "fetchEpisodes": true,
+            "anime": {
+              "url": "/anime/991-death-note-1.html",
+              "title": "Death Note",
+              "fetchType": "Episodes",
+              "seasonNumber": -1.0,
+              "initialized": false
+            }
+          },
+          {
+            "fetchDetails": false,
+            "fetchEpisodes": false,
+            "anime": {
+              "url": "/anime/991-death-note-1.html",
+              "title": "Death Note",
+              "fetchType": "Episodes",
+              "seasonNumber": -1.0,
+              "initialized": false
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
