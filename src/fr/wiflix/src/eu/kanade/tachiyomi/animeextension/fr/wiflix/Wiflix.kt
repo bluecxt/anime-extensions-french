@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import fr.bluecxt.core.WIFLIX_LOG
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.FormBody
 import okhttp3.Request
 import okhttp3.Response
+import org.jsoup.nodes.Document
 import uy.kohesive.injekt.injectLazy
 
 class Wiflix : ConfigurableSource() {
@@ -113,8 +115,20 @@ class Wiflix : ConfigurableSource() {
     override suspend fun getAnimeDetails(anime: SAnime): SAnime {
         val url = "$baseUrl${anime.url}"
         Log.d(WIFLIX_LOG, url)
-        val document = client.get(url).useAsJsoup()
+        return refreshDetails(anime, client.get(url).useAsJsoup())
+    }
 
+    /**
+     * Applique à une fiche les métadonnées de sa page déjà chargée.
+     *
+     * Séparé de [getAnimeDetails] pour que [getAnimeEpisodeUpdate] partage une seule lecture de la
+     * fiche entre les détails et la liste d'épisodes : le site publie les deux sur cette page.
+     *
+     * @param anime fiche à mettre à jour sur place.
+     * @param document page de la fiche, déjà analysée par Jsoup.
+     * @return la fiche mise à jour.
+     */
+    private fun refreshDetails(anime: SAnime, document: Document): SAnime {
         val description = document.selectFirst("[itemprop=description]")?.text()
             ?.substringAfter("Synopsis:")?.trim()
 
@@ -135,10 +149,19 @@ class Wiflix : ConfigurableSource() {
 
     // ============================== Episodes ==============================
 
-    override fun episodeListParse(response: Response): List<SEpisode> {
-        val document = response.useAsJsoup()
+    override fun episodeListParse(response: Response): List<SEpisode> = parseEpisodes(response.useAsJsoup(), response.request.url.encodedPath)
+
+    /**
+     * Construit les épisodes depuis la page de la fiche.
+     *
+     * Le site ne publie pas de page dédiée aux épisodes : ils sont listés dans la fiche elle-même,
+     * d'où le partage de document avec [refreshDetails].
+     *
+     * @param document page de la fiche, déjà analysée par Jsoup.
+     * @param animeUrl chemin de la fiche, porté par l'URL de chaque épisode.
+     */
+    private fun parseEpisodes(document: Document, animeUrl: String): List<SEpisode> {
         val anime = SAnime.create()
-        val animeUrl = response.request.url.encodedPath
 
         val serieEpisodes = document.select("ul.eplist li.clicbtn")
         if (serieEpisodes.isNotEmpty()) {
@@ -167,6 +190,44 @@ class Wiflix : ConfigurableSource() {
             )
         }
         return episodes
+    }
+
+    // ================== Combined details and episodes refresh ==================
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * La fiche et la liste d'épisodes sortent de la même page, donc elle n'est lue qu'une fois :
+     * [refreshDetails] et [parseEpisodes] partagent le document. Les drapeaux sont respectés
+     * strictement :
+     *  - les deux à `false` : les arguments sont renvoyés tels quels, sans aucune requête ;
+     *  - [fetchDetails] à `false` : la fiche fournie est renvoyée intacte ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle.
+     *
+     * La page est demandée comme dans [getAnimeDetails] (sans en-têtes personnalisés), puisque
+     * c'est la requête que le site accepte déjà pour la fiche.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val response = client.get("$baseUrl${anime.url}")
+        val document = response.useAsJsoup()
+        // Les URLs d'épisode portent le chemin réellement demandé, comme dans episodeListParse.
+        val animePath = response.request.url.encodedPath
+
+        val updatedAnime = if (fetchDetails) refreshDetails(anime, document) else anime
+        val updatedEpisodes = if (fetchEpisodes) parseEpisodes(document, animePath) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     // ============================ Video Links =============================

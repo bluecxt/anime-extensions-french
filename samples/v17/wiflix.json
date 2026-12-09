@@ -1,0 +1,20 @@
+{
+  "name": "Wiflix combined refresh",
+  "extension": "eu.kanade.tachiyomi.animeextension.fr.wiflix.Wiflix",
+  "tests": [
+    {
+      "name": "Four flag combinations",
+      "target": "GET_ANIME_EPISODE_UPDATE",
+      "input": {
+        "anime": {
+          "title": "Dark Matter",
+          "url": "/serie-en-streaming/36848-dark-matter-saison-1.html"
+        },
+        "episodes": []
+      },
+      "contract": {
+        "noStub": true
+      }
+    }
+  ]
+}
