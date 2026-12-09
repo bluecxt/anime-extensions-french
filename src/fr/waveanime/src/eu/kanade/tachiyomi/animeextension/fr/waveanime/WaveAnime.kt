@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
@@ -136,9 +137,39 @@ class WaveAnime : ConfigurableSource() {
     }
 
     // =========================== Anime Details ============================
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
+
+    /**
+     * Rafraîchit les métadonnées d'une fiche depuis l'API de la série.
+     *
+     * @param anime fiche à rafraîchir.
+     */
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = refreshDetails(anime, loadSeries(anime))
+
+    /**
+     * Charge la fiche d'API d'une série.
+     *
+     * C'est la ressource que les détails et les épisodes ont en commun : [getAnimeDetails] et
+     * [getEpisodeList] lisent la même réponse JSON, et [getAnimeEpisodeUpdate] ne la charge donc
+     * qu'une fois.
+     *
+     * @param anime fiche dont la série est lue.
+     */
+    private suspend fun loadSeries(anime: SAnime): WaveSerieDetails {
         val id = anime.url.trim('/').substringAfterLast("/")
-        val details = client.get("$baseUrl/api/series/$id", headers).parseAs<WaveSerieDetails>(json)
+        return client.get("$baseUrl/api/series/$id", headers).parseAs<WaveSerieDetails>(json)
+    }
+
+    /**
+     * Applique à une fiche les métadonnées d'une fiche d'API déjà chargée.
+     *
+     * Séparé de [getAnimeDetails] pour que [getAnimeEpisodeUpdate] partage une seule lecture de
+     * l'API entre les détails et la liste d'épisodes.
+     *
+     * @param anime fiche à mettre à jour sur place.
+     * @param details fiche d'API de la série.
+     */
+    private suspend fun refreshDetails(anime: SAnime, details: WaveSerieDetails): SAnime {
+        val id = anime.url.trim('/').substringAfterLast("/")
 
         val mainTitle = details.serie.titleFra
             ?: details.serie.titleJpn
@@ -173,10 +204,23 @@ class WaveAnime : ConfigurableSource() {
     }
 
     // ============================== Episodes ==============================
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val id = anime.url.trim('/').substringAfterLast("/")
-        val details = client.get("$baseUrl/api/series/$id", headers).parseAs<WaveSerieDetails>(json)
 
+    /**
+     * Liste les épisodes d'une fiche, depuis l'API de la série.
+     *
+     * @param anime fiche dont on veut les épisodes.
+     */
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = parseEpisodes(loadSeries(anime))
+
+    /**
+     * Construit les épisodes d'une fiche d'API déjà chargée.
+     *
+     * Séparé de [getEpisodeList] pour que [getAnimeEpisodeUpdate] réutilise la fiche lue pour les
+     * détails.
+     *
+     * @param details fiche d'API de la série.
+     */
+    private fun parseEpisodes(details: WaveSerieDetails): List<SEpisode> {
         val episodes = mutableListOf<SEpisode>()
         val multipleSeasons = details.seasons.size > 1
 
@@ -198,6 +242,35 @@ class WaveAnime : ConfigurableSource() {
         }
 
         return episodes.asReversed()
+    }
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * Les deux méthodes lisent la même fiche d'API : elle n'est chargée qu'une seule fois, puis
+     * partagée par [refreshDetails] et [parseEpisodes]. Les drapeaux sont respectés strictement :
+     *  - les deux à `false` : aucun appel réseau, arguments renvoyés tels quels ;
+     *  - [fetchDetails] à `false` : la fiche fournie n'est pas modifiée ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        // One API read for both halves: the series payload carries the details and the episodes.
+        val details = loadSeries(anime)
+        val updatedAnime = if (fetchDetails) refreshDetails(anime, details) else anime
+        val updatedEpisodes = if (fetchEpisodes) parseEpisodes(details) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     // ============================ Video Links =============================

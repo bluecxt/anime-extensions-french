@@ -1,0 +1,39 @@
+{
+  "serie": {
+    "id": "dP1gcBsKLK8",
+    "title_jpn": "86―エイティシックス―",
+    "title_eng": "86 Eighty-Six",
+    "title_fra": "86 Eighty-Six",
+    "format": "SERIE"
+  },
+  "genres": [
+    { "id": 1, "name": "Action" },
+    { "id": 2, "name": "Drame" },
+    { "id": 3, "name": "Science-fiction" }
+  ],
+  "themes": [
+    { "id": 4, "name": "Militaire" }
+  ],
+  "seasons": [
+    {
+      "id": "s1",
+      "number": 1,
+      "title": "Saison 1",
+      "synopsis": "La République de San Magnolia prétend mener une guerre sans pertes humaines. En réalité, les Juggernauts sont pilotés par les Eighty-Six, des citoyens déportés hors du district 85.",
+      "episodes": []
+    }
+  ],
+  "episodes": [
+    { "id": "kHelvCFBtOz", "title": "Undertaker", "number": 1, "season_number": 1, "has_thumbnail": true },
+    { "id": "mQ2sT7wXpL4", "title": "Spearhead", "number": 2, "season_number": 1, "has_thumbnail": true },
+    { "id": "nR8vY3zKcF6", "title": "I Don't Want to Die", "number": 3, "season_number": 1, "has_thumbnail": true },
+    { "id": "pW5xB9dHjT2", "title": "Real Name", "number": 4, "season_number": 1, "has_thumbnail": true },
+    { "id": "qZ1mN6sVrC8", "title": "Goodbye", "number": 5, "season_number": 1, "has_thumbnail": true },
+    { "id": "rT4kL2fWbY7", "title": "Through to the End", "number": 6, "season_number": 1, "has_thumbnail": true },
+    { "id": "sV9jH5cMxP3", "title": "Will You Remember Me?", "number": 7, "season_number": 1, "has_thumbnail": true },
+    { "id": "tB6fD8nQwK1", "title": "Stay Gold", "number": 8, "season_number": 1, "has_thumbnail": true },
+    { "id": "uG3pR7yXcN5", "title": "We Can't Go Back", "number": 9, "season_number": 1, "has_thumbnail": true },
+    { "id": "vK8sM2tZbQ9", "title": "Thank You", "number": 10, "season_number": 1, "has_thumbnail": true },
+    { "id": "wL1cV4hJfR6", "title": "Here We Go", "number": 11, "season_number": 1, "has_thumbnail": true }
+  ]
+}
