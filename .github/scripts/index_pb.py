@@ -26,7 +26,7 @@ encoding follows proto3 implicit presence: scalar fields equal to their default
 value are omitted, which keeps the payload canonical and lets the decoder prove
 a byte-identical re-encoding.
 
-The ``index.json`` twin follows the protobuf JSON mapping, with one deviation
+The ``index.v2.json`` twin follows the protobuf JSON mapping, with one deviation
 required by the kotlinx.serialization models of Animiru and AniZen: ``int64``
 fields (``versionCode``, ``Source.id``) are emitted as JSON numbers, because the
 apps decode them into ``Long`` with a strict JSON parser. Enums use their
@@ -51,7 +51,7 @@ from typing import Any, Final, Iterable, Mapping, Sequence
 
 # Files of a published channel directory.
 STORE_INDEX_PB: Final = "index.pb"
-STORE_INDEX_JSON: Final = "index.json"
+STORE_INDEX_JSON: Final = "index.v2.json"
 LEGACY_INDEX_JSON: Final = "index.min.json"
 REPO_JSON: Final = "repo.json"
 
@@ -671,7 +671,7 @@ def build_index(meta: StoreMeta, entries: Iterable[Mapping[str, Any]]) -> Index:
 
 
 def write_store(index: Index, repo_dir: Path) -> tuple[Path, Path]:
-    """Write ``index.pb`` and its ``index.json`` twin, returning their paths."""
+    """Write ``index.pb`` and its ``index.v2.json`` twin, returning their paths."""
     payload = encode_index(index)
     repo_dir.mkdir(parents=True, exist_ok=True)
     pb_path = repo_dir.joinpath(STORE_INDEX_PB)
@@ -815,7 +815,7 @@ def _check_legacy_consistency(index: Index, entries: Sequence[Mapping[str, Any]]
 
 
 def check_store(repo_dir: Path) -> list[str]:
-    """Verify ``index.pb``, ``index.json``, ``index.min.json`` and ``repo.json``.
+    """Verify ``index.pb``, ``index.v2.json``, ``index.min.json`` and ``repo.json``.
 
     Returns a list of human readable errors; an empty list means the published
     store is consistent.
@@ -849,10 +849,7 @@ def check_store(repo_dir: Path) -> list[str]:
         errors.append(f"{STORE_INDEX_JSON} is unreadable: {error}")
         actual_json = None
     if isinstance(actual_json, list):
-        errors.append(
-            f"{STORE_INDEX_JSON} is the legacy extension list, not the store v2 twin "
-            "(the publish workflow overwrites it with `cp repo/index.min.json repo/index.json`)"
-        )
+        errors.append(f"{STORE_INDEX_JSON} is the legacy extension list, not the store v2 twin")
     elif actual_json is not None and actual_json != expected_json:
         errors.append(f"{STORE_INDEX_JSON} does not match {STORE_INDEX_PB}")
 
@@ -1285,7 +1282,7 @@ def _test_files(index: Index) -> str:
         _assert_true(
             first.joinpath(STORE_INDEX_JSON).read_bytes()
             == second.joinpath(STORE_INDEX_JSON).read_bytes(),
-            "two generations must produce a byte-identical index.json",
+            "two generations must produce a byte-identical index.v2.json",
         )
 
         tampered = [dict(entry) for entry in _SAMPLE_ENTRIES]
@@ -1305,9 +1302,9 @@ def _test_files(index: Index) -> str:
         errors = check_store(first)
         _assert_true(
             any("legacy extension list" in error for error in errors),
-            f"a legacy index.json must be reported, got {errors}",
+            f"a legacy twin must be reported, got {errors}",
         )
-    return "index.pb / index.json / index.min.json / repo.json consistent, tampering detected"
+    return "index.pb / index.v2.json / index.min.json / repo.json consistent, tampering detected"
 
 
 def _self_test() -> None:

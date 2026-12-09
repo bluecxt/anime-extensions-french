@@ -197,7 +197,7 @@
     },
     {
       "name": "AnimeSama Related Anime Check",
-      "target": "FETCH_RELATED",
+      "target": "GET_RELATED",
       "input": {
         "anime": {
           "title": "Naruto",
@@ -206,10 +206,7 @@
       },
       "contract": {
         "minCount": 1,
-        "requireNonBlankFields": [
-          "title",
-          "url"
-        ]
+        "relatedConsistency": true
       }
     },
     {

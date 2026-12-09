@@ -8,7 +8,7 @@ celui que lit Animiru (`NetworkExtensionStore`) ; AniZen lit les deux.
 |---|---|---|
 | `index.min.json` | index keiyoushi historique (liste plate) | Aniyomi / Anikku, repli legacy d'Animiru et AniZen |
 | `index.pb` | store v2, protobuf binaire | Animiru et AniZen via `repo.json.index_v2` |
-| `index.json` | **jumeau JSON du `.pb`** (mapping JSON protobuf) | inspection humaine, clients alternatifs |
+| `index.v2.json` | **jumeau JSON du `.pb`** (mapping JSON protobuf) | inspection humaine, clients alternatifs |
 | `repo.json` | métadonnées legacy + pointeur `index_v2` | Animiru/AniZen pour suivre le store v2 |
 
 `index_v2` n'est **pas** un repli : dès qu'il est présent, Animiru et AniZen
@@ -42,7 +42,7 @@ python3 .github/scripts/index_pb.py --dump repo/index.pb # équivalent JSON, pou
 ```
 
 `--check` vérifie : décodage strict (numéros de champs inconnus refusés),
-ré-encodage byte-identique, `index.json` identique au `.pb`, même nombre
+ré-encodage byte-identique, `index.v2.json` identique au `.pb`, même nombre
 d'extensions que `index.min.json`, mêmes `packageName`/`versionCode` /
 `versionName`, `apkUrl`/`iconUrl` absolus, `extensionLib`, `contentWarning`
 cohérent avec `nsfw`, `isTorrent`, sources (id/langue/nom/homeUrl), et
@@ -68,7 +68,7 @@ cohérent avec `nsfw`, `isTorrent`, sources (id/langue/nom/homeUrl), et
 
 ## Jumeau JSON
 
-`index.json` suit le mapping JSON protobuf (noms `lowerCamelCase`, enums
+`index.v2.json` suit le mapping JSON protobuf (noms `lowerCamelCase`, enums
 `CONTENT_WARNING_*`, champs optionnels absents omis), avec **une** déviation
 imposée par les clients : `versionCode` et `sources[].id` sont des **nombres**
 JSON et non des chaînes. Animiru et AniZen décodent ces champs en `Long` avec un
@@ -89,8 +89,8 @@ vérifie aussi qu'un ordre d'entrée inversé ne change pas le résultat).
   par source, ces champs restent donc vides/absents tant qu'une source de
   données ne les fournit pas.
 - `contact.discord` n'est peuplé que si `DISCORD_URL` est défini.
-- Le workflow de publication copie ensuite `repo/index.min.json` vers
-  `repo/index.json` (`cp` dans `reusable_build_publish.yml`) : cette ligne doit
-  être supprimée pour que le jumeau v2 publié ne soit pas écrasé.
+- `index.json` reste l'alias historique de `index.min.json` (le workflow de
+  publication le recopie) ; le jumeau v2 porte donc son propre nom et rien ne
+  peut l'écraser.
 - Valider le store v2 sur un build Animiru réel avant de publier `index_v2`
   (cf. `docs/extensions-lib-v17.md` §8.1 et §10).
