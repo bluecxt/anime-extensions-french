@@ -1,0 +1,245 @@
+{
+    "name": "Les Poroïniens v17 combined refresh",
+    "extension": "eu.kanade.tachiyomi.animeextension.fr.lesporoiniens.LesPoroiniens",
+    "tests": [
+        {
+            "name": "Les Poroïniens combined refresh (four flag combinations)",
+            "target": "GET_ANIME_EPISODE_UPDATE",
+            "input": {
+                "anime": {
+                    "url": "Kaifuku_Jutsushi_no_Yarinaoshi.json",
+                    "title": "Redo of Healer",
+                    "description": "Sentinelle (ne doit pas être modifiée)"
+                },
+                "episodes": []
+            },
+            "contract": {
+                "noStub": true
+            },
+            "expected": {
+                "episodeUpdates": [
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "Kaifuku_Jutsushi_no_Yarinaoshi.json",
+                            "title": "Redo of Healer",
+                            "description": "Sentinelle (ne doit pas être modifiée)",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        },
+                        "episodes": [
+                            {
+                                "url": "{\n    \"id\": \"10qW20qqspISl1C3yfIWSibEoaaEExLf9\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 12 - Le guérisseur commence un nouveau voyage !",
+                                "dateUpload": 1617141600000,
+                                "episodeNumber": 12.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/v4/episode/8137276/screencap/60641def2d605.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1rfdzg1GzuQGTpaIfHrt6sCI2pW64yQYB\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 11 - Le guérisseur est troublé par la brutalité de Norn !",
+                                "dateUpload": 1616540400000,
+                                "episodeNumber": 11.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/v4/episode/8137275/screencap/605a1688af3be.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"13lE1OAmwVyLnaj0DRo-S8-qk2aTJ3MMg\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 10 - Le guérisseur devient une belle fleur solitaire !",
+                                "dateUpload": 1615935600000,
+                                "episodeNumber": 10.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/v4/episode/8137274/screencap/60534a9660373.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1xN8ga3CD_1a-nRI5g_YRe_DF3w7EiWyd\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 9 - Le guérisseur se venge pour un repas !",
+                                "dateUpload": 1615330800000,
+                                "episodeNumber": 9.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/v4/episode/8137273/screencap/604871a301ada.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1VuvQNV0zeutA-9ww5Y53kcyh2JAe9UX5\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 8 - Le guérisseur rencontre le Roi-Démon !",
+                                "dateUpload": 1614726000000,
+                                "episodeNumber": 8.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/603e63f2b8cdb.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"15sX_7ZwRKz8GsdHxRQT3FVpNG_blelWl\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 7 - Le guérisseur fait justice !",
+                                "dateUpload": 1614121200000,
+                                "episodeNumber": 7.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/60352bbe6270a.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"15Y8nGfaoZAyE379TE5b6g_ol_KgRZsGu\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 6 - Le guérisseur verse du sang et des larmes !",
+                                "dateUpload": 1613516400000,
+                                "episodeNumber": 6.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/602ccdd2e8c87.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1GvX99KOxSqc7isPtScchHXyde6ugZ9Fj\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 5 - Le guérisseur trouve un nouveau jouet !",
+                                "dateUpload": 1612911600000,
+                                "episodeNumber": 5.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/60223861e8cd0.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1P-LuCsOMijuQpxnDM0cNsWr9tAkK4UTR\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 4 - Le guérisseur obtient Setsuna !",
+                                "dateUpload": 1612306800000,
+                                "episodeNumber": 4.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/601993a868104.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1p3RVz59vONfAnF76bb7G8-mFl1vhe2xZ\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 3 - Le guérisseur achète une esclave !",
+                                "dateUpload": 1611702000000,
+                                "episodeNumber": 3.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/60101423d8d7f.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1iOjYCHP6N3SToZuj9O2W4gzPpONGOs-s\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 2 - Le guérisseur ruine la princesse Flare !",
+                                "dateUpload": 1611097200000,
+                                "episodeNumber": 2.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/6006d98ca987f.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1VmCqIO3M_dqoKJd57DbsHwQUiJuDxz1F\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 1 - Le guérisseur recommence !",
+                                "dateUpload": 1610492400000,
+                                "episodeNumber": 1.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/5ffeb4df5c3cf.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "Kaifuku_Jutsushi_no_Yarinaoshi.json",
+                            "title": "Redo of Healer",
+                            "description": "Sentinelle (ne doit pas être modifiée)",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        }
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "Kaifuku_Jutsushi_no_Yarinaoshi.json",
+                            "title": "Redo of Healer",
+                            "description": "Sentinelle (ne doit pas être modifiée)",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        },
+                        "episodes": [
+                            {
+                                "url": "{\n    \"id\": \"10qW20qqspISl1C3yfIWSibEoaaEExLf9\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 12 - Le guérisseur commence un nouveau voyage !",
+                                "dateUpload": 1617141600000,
+                                "episodeNumber": 12.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/v4/episode/8137276/screencap/60641def2d605.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1rfdzg1GzuQGTpaIfHrt6sCI2pW64yQYB\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 11 - Le guérisseur est troublé par la brutalité de Norn !",
+                                "dateUpload": 1616540400000,
+                                "episodeNumber": 11.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/v4/episode/8137275/screencap/605a1688af3be.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"13lE1OAmwVyLnaj0DRo-S8-qk2aTJ3MMg\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 10 - Le guérisseur devient une belle fleur solitaire !",
+                                "dateUpload": 1615935600000,
+                                "episodeNumber": 10.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/v4/episode/8137274/screencap/60534a9660373.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1xN8ga3CD_1a-nRI5g_YRe_DF3w7EiWyd\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 9 - Le guérisseur se venge pour un repas !",
+                                "dateUpload": 1615330800000,
+                                "episodeNumber": 9.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/v4/episode/8137273/screencap/604871a301ada.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1VuvQNV0zeutA-9ww5Y53kcyh2JAe9UX5\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 8 - Le guérisseur rencontre le Roi-Démon !",
+                                "dateUpload": 1614726000000,
+                                "episodeNumber": 8.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/603e63f2b8cdb.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"15sX_7ZwRKz8GsdHxRQT3FVpNG_blelWl\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 7 - Le guérisseur fait justice !",
+                                "dateUpload": 1614121200000,
+                                "episodeNumber": 7.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/60352bbe6270a.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"15Y8nGfaoZAyE379TE5b6g_ol_KgRZsGu\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 6 - Le guérisseur verse du sang et des larmes !",
+                                "dateUpload": 1613516400000,
+                                "episodeNumber": 6.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/602ccdd2e8c87.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1GvX99KOxSqc7isPtScchHXyde6ugZ9Fj\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 5 - Le guérisseur trouve un nouveau jouet !",
+                                "dateUpload": 1612911600000,
+                                "episodeNumber": 5.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/60223861e8cd0.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1P-LuCsOMijuQpxnDM0cNsWr9tAkK4UTR\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 4 - Le guérisseur obtient Setsuna !",
+                                "dateUpload": 1612306800000,
+                                "episodeNumber": 4.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/601993a868104.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1p3RVz59vONfAnF76bb7G8-mFl1vhe2xZ\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 3 - Le guérisseur achète une esclave !",
+                                "dateUpload": 1611702000000,
+                                "episodeNumber": 3.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/60101423d8d7f.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1iOjYCHP6N3SToZuj9O2W4gzPpONGOs-s\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 2 - Le guérisseur ruine la princesse Flare !",
+                                "dateUpload": 1611097200000,
+                                "episodeNumber": 2.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/6006d98ca987f.jpg"
+                            },
+                            {
+                                "url": "{\n    \"id\": \"1VmCqIO3M_dqoKJd57DbsHwQUiJuDxz1F\",\n    \"type\": \"gdrive\"\n}",
+                                "name": "Épisode 1 - Le guérisseur recommence !",
+                                "dateUpload": 1610492400000,
+                                "episodeNumber": 1.0,
+                                "thumbnailUrl": "https://artworks.thetvdb.com/banners/series/388575/episodes/5ffeb4df5c3cf.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "Kaifuku_Jutsushi_no_Yarinaoshi.json",
+                            "title": "Redo of Healer",
+                            "description": "Sentinelle (ne doit pas être modifiée)",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

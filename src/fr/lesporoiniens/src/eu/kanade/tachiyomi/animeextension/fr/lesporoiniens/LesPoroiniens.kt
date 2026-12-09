@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import fr.bluecxt.core.extractors.GoogleDriveExtractor
@@ -76,8 +77,49 @@ class LesPoroiniens : ConfigurableSource() {
     private suspend fun getMedias(): Set<Media> = client.get("$baseUrl/data/config.json").parseAs<MediaListDto>(json).toMediaList(baseUrl, client, json).localSeries
 
     // --- Détails ---
+
+    /**
+     * Une fiche est déjà complète à la sortie du catalogue : [Media.toSAnime] a posé tous ses
+     * champs depuis le même JSON. Aucune requête n'est donc nécessaire ici.
+     *
+     * @param anime fiche renvoyée telle quelle.
+     */
     override suspend fun getAnimeDetails(anime: SAnime): SAnime = anime
 
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * Les deux moitiés ne partagent rien : les détails sont déjà portés par la fiche issue du
+     * catalogue (aucune requête), alors que les épisodes demandent le JSON de la série puis TVDB.
+     * Seul [fetchEpisodes] coûte donc un appel réseau ; [fetchDetails] seul n'en coûte aucun, et
+     * les drapeaux restent respectés :
+     *  - les deux à `false` : arguments renvoyés tels quels, sans requête ;
+     *  - [fetchDetails] à `false` : la fiche fournie n'est pas modifiée ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val updatedAnime = if (fetchDetails) getAnimeDetails(anime) else anime
+        val updatedEpisodes = if (fetchEpisodes) getEpisodeList(updatedAnime) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
+    }
+
+    /**
+     * Liste les épisodes d'une fiche, depuis le JSON de la série.
+     *
+     * @param anime fiche dont on veut les épisodes.
+     */
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
         val fileName = if (anime.url.endsWith(".json")) {
             anime.url
