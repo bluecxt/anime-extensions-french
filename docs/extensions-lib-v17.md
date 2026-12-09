@@ -247,18 +247,35 @@ Idée validée : le site publie des fiches pour des animés pas encore sortis, a
 - Points à valider : `signingKey` (empreinte), `resources.apkUrl`/`iconUrl`, `sources[]` (id/nom/langue/homeUrl/mirrors/message), `contentWarning`, `isTorrent` pour `torrentio*`.
 - Aucun travail par extension.
 
-### Phase 6 — Optionnel, décidé plus tard
+### Phase 6 — Thumbnails de seeking (**dans cette branche**, un max d'extracteurs)
 
-- **Thumbnails de seeking** : recette prête dans le retour d'expérience §4 bis (parse VTT `#xywh` + en-têtes de tuiles). Vérifié le 09/12 :
+Objectif : `getVideoThumbnails`/`getImageTile` généralisés à un maximum de nos 33 extracteurs (`core/.../extractors/`). La brique est mutualisée, le travail par host est petit si le host expose une planche.
 
-  | host | contrôle | résultat |
-  |---|---|---|
-  | Vidmoly (`ansembed` → `vmpx.online`) | master HLS | pas de `#EXT-X-IMAGE-STREAM-INF`, pas de `.vtt`, pas de `#EXT-X-MEDIA` (seul un I-frame playlist) |
-  | Voe (`caseyseemavoid`) | page + master HLS | ni `.vtt`, ni `sprite`, ni `thumbnail` |
-  | **Uqload** (`uqload.vc`) | script JWPlayer dépacké | **piste `tracks: [{ file: "…_sli.vtt", kind: "thumbnails" }]`** ; le VTT répond 200 et contient des cues `…_z.jpg#xywh=0,0,200,112` (sprite JPG 200) → **faisable** |
+**Architecture (dans `core`)**
 
-  → **0,5–1 j** de plomberie (parseur VTT + `getVideoThumbnails`/`getImageTile`), pas 8–13 j. Notre `UqloadExtractor` dépacke déjà le script : le VTT est à une regex de là.
-- **`HttpServer` + `torrentutils`** : projet séparé (streaming torrent pour `torrentio`/`torrentioanime`), 8–13 j.
+1. `core/.../utils/video/VideoThumbnails.kt` : parseur + tests (port de la recette sb) :
+   - WebVTT : `^\s*((?:\d+:)?\d+:\d+(?:\.\d+)?)\s*-->` + `#xywh=(\d+),(\d+),(\d+),(\d+)`, URLs relatives résolues, credentials retirés (`Authorization`/`Proxy-Authorization`/`Cookie`) ;
+   - HLS : `#EXT-X-IMAGE-STREAM-INF` (uri + `#EXT-X-TILES`/WebVTT de la piste image) ;
+   - sortie : `List<TileInfo>` + `imageTileUrls` + headers.
+2. `ExtractedSource` gagne un **hint** `thumbnails: ThumbnailHint?` (vttUrl / imageUrls / referer) ; `Source.kt` le recopie dans `Video.memo["thumbnails"]` au moment de construire `finalVideo`.
+3. `core.Source.getVideoThumbnails(video)` : lit `video.memo`, parse (cache mémoire par URL), retourne `ThumbnailInfo` ; `getImageTile(url)` : `client.get(url, headers mis en cache).use { BitmapFactory.decodeStream(...) }` (défaut de la lib est équivalent, on garde le nôtre pour les en-têtes par host).
+4. Découverte **partagée** : `JWplayerExtractor` et `PlaylistUtils` détectent `tracks: [{file: "…vtt", kind: "thumbnails"}]` et `#EXT-X-IMAGE-STREAM-INF`, pour éviter de recoder le parseur 33 fois.
+
+**Audit des extracteurs** (statut au 09/12, à compléter host par host) :
+
+| Famille | Extracteurs | Statut |
+|---|---|---|
+| JWPlayer dépacké | `Uqload`, `Dood`, `StreamWish/Hide`, `Filemoon`, `Vidara`, `Vidzy`, `Vudeo`, `StreamVid`, `StreamHub`, `Vido`, `Lulu`, `Voe` (une partie) | **Uqload confirmé** (VTT `_sli.vtt`, sprite `.jpg`) ; les autres à sonder : même page JW, souvent une piste `tracks` |
+| HLS | `Vidmoly`, `Streamtape`, `Upstream`, `Minochinos`, `Waveplayer`, `Streamix`, `FSVid` | Vidmoly **non** (pas d'image stream) ; chercher `#EXT-X-IMAGE-STREAM-INF` |
+| Hors sujet | `Sendvid`, `Okru`, `Sibnet`, `GoogleDrive`, `VK`, `Mymail`, `Kakaflix`, `Kokoflix`, `Abyss`, `Embed4me` | probablement aucun (lecteur maison / direct) |
+
+**Méthode par host** (≈ 1–2 h si la planche existe) : récupérer un embed réel, dépacker le config JW ou lire le master HLS, vérifier la présence de la piste, brancher le hint, ajouter le test `GET_VIDEO_THUMBNAILS` dans le sample de l'extension concernée.
+
+**Chiffrage** : brique + transport + tests **0,5–1 j** ; audit des 33 (≈ 2 h) ; implémentation des hosts qui publient une planche **1–3 j** selon le nombre (Uqload déjà validé).
+
+### Phase 7 — Torrent (`HttpServer` + `torrentutils`, **hors branche pour l'instant**)
+
+- `HttpServer` (NanoHTTPD `compileOnly` → dépendance à ajouter) + `TorrentUtils`/`TorrentFile`/`TorrentInfo` pour `torrentio`/`torrentioanime`, 8–13 j, à traiter dans une branche dédiée.
 
 ---
 
@@ -335,10 +352,11 @@ Prérequis d'exécution :
 | Phase 4 — statuts + `memo` | **1 j** |
 | Phase 5 — index protobuf | **1–2 j** |
 | dont harnais (repo séparé, à releaser) | ~1 j, inclus dans la phase 0 |
+| Phase 6 — thumbnails (brique + N extracteurs) | **2–4 j** |
 | Tests/samples (+25 %) | inclus ci-dessus, prévoir des retouches par extension |
-| **Sous-total sans torrent** | **~15–22 j** (≈ 3–4,5 semaines) |
-| Phase 6 — torrent (`HttpServer` + utils) | **8–13 j** |
-| **Total « vraiment tout »** | **~23–35 j** (≈ 4,5–7 semaines) |
+| **Sous-total thumbnails compris, hors torrent** | **~17–26 j** (≈ 3,5–5 semaines) |
+| Phase 7 — torrent (`HttpServer` + utils, hors branche) | **8–13 j** |
+| **Total avec torrent** | **~25–39 j** (≈ 5–8 semaines) |
 
 ## 6. Risques et garde-fous
 
@@ -363,6 +381,9 @@ Prérequis d'exécution :
 - [ ] `supportsRelatedAnime` + `getRelatedAnimeList`
 - [ ] Statuts `UPCOMING`/`ON_HIATUS`/`CANCELLED` mappés
 - [ ] `index.pb` publié + validé dans AniZen
+- [ ] Thumbnails : `VideoThumbnails` (VTT `#xywh` + `#EXT-X-IMAGE-STREAM-INF`) + tests unitaires
+- [ ] Thumbnails : `ExtractedSource.thumbnails` → `Video.memo`, `getVideoThumbnails`/`getImageTile` génériques dans `core.Source`
+- [ ] Thumbnails : 33 extracteurs audités, hint branché sur ceux qui publient une planche, test `GET_VIDEO_THUMBNAILS` dans les samples concernés
 - [ ] Harnais : `memo` dans `TestRunner`/`SafeModelMapper`, targets v17 (`GET_RELATED`, `GET_ANIME_EPISODE_UPDATE`, `GET_VIDEO_THUMBNAILS`), contrats `memoOnly`/`noStub`/`relatedConsistency`/`thumbnailsValid`, profil `--strict`, **release/tag**
 - [ ] Validation sur **Animiru** (strict) et AniZen : install, popular/search/details/episodes/hosters/vidéos
 - [ ] Merge sur `dev` **seulement** quand Anikku supporte v17
@@ -375,7 +396,8 @@ Prérequis d'exécution :
 - ~~Gzip de l'index~~ : à trancher avec le store v2 (Animiru décompresse le gzip avant de sniffer le format, donc les deux marchent).
 - ~~`supportsRelatedAnime`/`getRelatedAnimeList`~~ : **tranché → (c)** : `supportsRelatedAnime` **abstrait** dans `core.Source` (une ligne explicite par extension, vérifiée par le compilateur), `getRelatedAnimeList` avec défaut `emptyList()` dans `core.Source`.
 - Animés liés : inclure un groupe « Saisons » pour anime-sama, ou seulement le bloc « Voir aussi » du site ?
-- Torrent : dans le périmètre de cette branche, ou branche séparée ?
+- ~~Torrent~~ : **tranché → hors branche** (branche dédiée, 8–13 j).
+- Thumbnails : **dans cette branche**, un maximum d'extracteurs (phase 6).
 
 ### 8.1 Le store v2 d'Animiru (format exact, vérifié dans son code)
 
