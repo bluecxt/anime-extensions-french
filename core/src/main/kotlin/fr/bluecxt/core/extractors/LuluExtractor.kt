@@ -9,6 +9,7 @@ import fr.bluecxt.core.utils.awaitSuccessOrUnavailable
 import fr.bluecxt.core.utils.defaultHeaders
 import fr.bluecxt.core.utils.unpacker.autoUnpacker
 import fr.bluecxt.core.utils.video.PlaylistUtils
+import fr.bluecxt.core.utils.video.VideoThumbnails
 import keiyoushi.utils.bodyString
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -35,13 +36,14 @@ class LuluExtractor(private val client: OkHttpClient) {
         val html = client.newCall(GET(url, headers)).awaitSuccessOrUnavailable(url).bodyString()
         val m3u8Url = extractM3u8Url(html)
         val fixedUrl = fixM3u8Link(m3u8Url)
+        val thumbnails = thumbnailHint(html, url)
 
         return playlistUtils.extractFromHls(
             playlistUrl = fixedUrl,
             referer = url,
             masterHeaders = headers,
             videoHeaders = headers,
-        )
+        ).onEach { it.thumbnails = it.thumbnails ?: thumbnails }
     }
 
     private fun extractM3u8Url(html: String): String = when {
@@ -59,6 +61,26 @@ class LuluExtractor(private val client: OkHttpClient) {
                 .takeIf { it.find() }
                 ?.group(1) ?: throw ExtractionException("LuluExtractor: Could not find m3u8 in HTML")
         }
+    }
+
+    /**
+     * Piste de vignettes du lecteur, quand il en publie une.
+     *
+     * Le script n'est dépacké une seconde fois que si la page mentionne des vignettes, pour
+     * ne pas payer le déballage sur les pages qui n'en ont pas.
+     *
+     * @param html page du lecteur.
+     * @param url URL de la page, base des URLs relatives.
+     * @return l'indice de vignettes, ou `null`.
+     */
+    private fun thumbnailHint(html: String, url: String): VideoThumbnails.Hint? {
+        if (!html.contains("thumbnails", ignoreCase = true)) return null
+        val script = if (html.contains("eval(function(p,a,c,k,e")) {
+            autoUnpacker(html) ?: return null
+        } else {
+            html
+        }
+        return VideoThumbnails.hintFromJwTracks(script, url)
     }
 
     private fun fixM3u8Link(link: String): String {

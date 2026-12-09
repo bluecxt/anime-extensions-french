@@ -11,6 +11,7 @@ import fr.bluecxt.core.utils.awaitSuccessOrUnavailable
 import fr.bluecxt.core.utils.defaultHeaders
 import fr.bluecxt.core.utils.unpacker.autoUnpacker
 import fr.bluecxt.core.utils.video.PlaylistUtils
+import fr.bluecxt.core.utils.video.VideoThumbnails
 import keiyoushi.utils.bodyString
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -61,12 +62,15 @@ class FSVidExtractor(private val client: OkHttpClient) {
             extractionFailure("detected as scrapper")
         }
 
+        // Piste de vignettes éventuelle du lecteur JWPlayer, publiée dans le `memo`.
+        val thumbnails = VideoThumbnails.hintFromJwTracks(unpacked, url)
+
         val sources = playlistUtils.extractFromHls(
             playlistUrl = m3u8Url,
             referer = url,
             masterHeaders = headers,
             videoHeaders = headers,
-        )
+        ).onEach { it.thumbnails = it.thumbnails ?: thumbnails }
         val validSources = sources.filterNot { source ->
             val isTroll = source.url.contains(trollPhrase)
             if (isTroll) {

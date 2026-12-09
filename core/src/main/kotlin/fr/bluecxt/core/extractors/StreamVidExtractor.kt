@@ -7,6 +7,7 @@ import fr.bluecxt.core.model.ExtractedSource
 import fr.bluecxt.core.utils.awaitSuccessOrUnavailable
 import fr.bluecxt.core.utils.unpacker.autoUnpacker
 import fr.bluecxt.core.utils.video.PlaylistUtils
+import fr.bluecxt.core.utils.video.VideoThumbnails
 import keiyoushi.utils.useAsJsoup
 import okhttp3.OkHttpClient
 
@@ -25,5 +26,6 @@ class StreamVidExtractor(private val client: OkHttpClient) {
             script.substringAfter("sources:[{file:\"").substringBefore("\"")
         }
         playlistUtils.extractFromHls(masterUrl)
+            .onEach { it.thumbnails = it.thumbnails ?: VideoThumbnails.hintFromJwTracks(script, url) }
     }.getOrElse { emptyList() }
 }

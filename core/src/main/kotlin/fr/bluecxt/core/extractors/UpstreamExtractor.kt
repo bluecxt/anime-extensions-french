@@ -7,6 +7,7 @@ import fr.bluecxt.core.model.ExtractedSource
 import fr.bluecxt.core.utils.awaitSuccessOrUnavailable
 import fr.bluecxt.core.utils.unpacker.autoUnpacker
 import fr.bluecxt.core.utils.video.PlaylistUtils
+import fr.bluecxt.core.utils.video.VideoThumbnails
 import keiyoushi.utils.useAsJsoup
 import okhttp3.OkHttpClient
 
@@ -18,6 +19,7 @@ class UpstreamExtractor(private val client: OkHttpClient) {
         val jsE = response.useAsJsoup().selectFirst("script:containsData(eval)")!!.data()
         val unpacked = autoUnpacker(jsE) ?: return emptyList()
         val masterUrl = unpacked.substringAfter("{file:\"").substringBefore("\"}")
-        playlistUtils.extractFromHls(masterUrl)
+        val thumbnails = VideoThumbnails.hintFromJwTracks(unpacked, url)
+        playlistUtils.extractFromHls(masterUrl).onEach { it.thumbnails = it.thumbnails ?: thumbnails }
     }.getOrDefault(emptyList())
 }

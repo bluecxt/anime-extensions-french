@@ -12,6 +12,7 @@ import fr.bluecxt.core.utils.awaitSuccessOrUnavailable
 import fr.bluecxt.core.utils.defaultHeaders
 import fr.bluecxt.core.utils.unpacker.autoUnpacker
 import fr.bluecxt.core.utils.video.PlaylistUtils
+import fr.bluecxt.core.utils.video.VideoThumbnails
 import keiyoushi.utils.useAsJsoup
 import okhttp3.Headers
 import okhttp3.OkHttpClient
@@ -54,7 +55,11 @@ class UqloadExtractor(private val client: OkHttpClient) {
 
         val unpackedJs = autoUnpacker(script) ?: extractionFailure("Could not unpack script in Uqload")
 
-        val m3u8Master = Regex("""sources:\s*\[\{\s*file:\s*"([^"]+)"""").find(unpackedJs)?.groupValues?.get(1)
+        val m3u8Master = M3U8_SOURCE_REGEX.find(unpackedJs)?.groupValues?.get(1)
+
+        // La planche de vignettes est annoncée par la piste `thumbnails` du lecteur : elle voyage
+        // dans le `memo` de chaque vidéo, l'application la télécharge au moment du seek.
+        val thumbnails = VideoThumbnails.hintFromJwTracks(unpackedJs, m3u8Master ?: url)
 
         if (m3u8Master != null) {
             return try {
@@ -62,7 +67,7 @@ class UqloadExtractor(private val client: OkHttpClient) {
                     playlistUrl = m3u8Master,
                     masterHeaders = streamingHeaders,
                     videoHeaders = streamingHeaders,
-                )
+                ).onEach { it.thumbnails = it.thumbnails ?: thumbnails }
             } catch (e: ContentUnavailableException) {
                 throw e
             } catch (e: Exception) {
@@ -71,6 +76,7 @@ class UqloadExtractor(private val client: OkHttpClient) {
                     ExtractedSource(
                         url = m3u8Master,
                         headers = streamingHeaders,
+                        thumbnails = thumbnails,
                     ),
                 )
             }
@@ -87,6 +93,7 @@ class UqloadExtractor(private val client: OkHttpClient) {
                         ExtractedSource(
                             url = mp4Url,
                             headers = streamingHeaders,
+                            thumbnails = thumbnails,
                         ),
                     )
                 }
@@ -118,8 +125,11 @@ class UqloadExtractor(private val client: OkHttpClient) {
         return page to script
     }
 
-    /** Texte servi par Uqload quand le Referer ne lui plaît pas. */
     private companion object {
+        /** Texte servi par Uqload quand le Referer ne lui plaît pas. */
         const val RESTRICTED_MARKER = "embed restricted"
+
+        /** Source HLS déclarée dans le script JWPlayer. */
+        val M3U8_SOURCE_REGEX = Regex("""sources:\s*\[\{\s*file:\s*"([^"]+)"""")
     }
 }

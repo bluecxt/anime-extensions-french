@@ -97,6 +97,7 @@ class PlaylistUtils(private val client: OkHttpClient, private val headers: Heade
     ): List<ExtractedSource> {
         val masterHeaders = masterHeadersGen(headers, referer)
         val masterPlaylist = fetchMasterPlaylist(playlistUrl, masterHeaders)
+        val thumbnails = VideoThumbnails.hintFromMaster(masterPlaylist, playlistUrl)
 
         // Check if there isn't multiple streams available
         if (PLAYLIST_SEPARATOR !in masterPlaylist) {
@@ -106,6 +107,7 @@ class PlaylistUtils(private val client: OkHttpClient, private val headers: Heade
                     headers = masterHeaders,
                     subtitleTracks = subtitleList,
                     audioTracks = audioList,
+                    thumbnails = thumbnails,
                 ),
             )
         }
@@ -131,6 +133,7 @@ class PlaylistUtils(private val client: OkHttpClient, private val headers: Heade
                 bandwidth ?: 0L
             }
             .map { (_, video) -> video }
+            .onEach { video -> video.thumbnails = thumbnails }
     }
 
     /**

@@ -9,6 +9,7 @@ import fr.bluecxt.core.model.ExtractionException
 import fr.bluecxt.core.utils.awaitSuccessOrUnavailable
 import fr.bluecxt.core.utils.unpacker.autoUnpacker
 import fr.bluecxt.core.utils.video.PlaylistUtils
+import fr.bluecxt.core.utils.video.VideoThumbnails
 import keiyoushi.utils.UrlUtils
 import keiyoushi.utils.parallelCatchingFlatMap
 import keiyoushi.utils.useAsJsoup
@@ -53,6 +54,7 @@ class MinochinosExtractor(private val client: OkHttpClient) {
         if (videoEntries.isEmpty()) extractionFailure("MinoChinos: No hls3 links found in script")
 
         val subtitleList = extractSubtitles(unpacked, url)
+        val thumbnails = VideoThumbnails.hintFromJwTracks(unpacked, url)
 
         val result = videoEntries.parallelCatchingFlatMap { (key, videoUrl) ->
             val fixedUrl = if (videoUrl.startsWith("/")) {
@@ -66,7 +68,7 @@ class MinochinosExtractor(private val client: OkHttpClient) {
                 fixedUrl,
                 referer = url,
                 subtitleList = subtitleList,
-            )
+            ).onEach { it.thumbnails = it.thumbnails ?: thumbnails }
         }
 
         if (result.isEmpty()) extractionFailure("MinoChinos: Failed to extract any videos from links")

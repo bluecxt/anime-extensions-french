@@ -8,6 +8,7 @@ import fr.bluecxt.core.model.ExtractedSource
 import fr.bluecxt.core.utils.awaitSuccessOrUnavailable
 import fr.bluecxt.core.utils.unpacker.autoUnpacker
 import fr.bluecxt.core.utils.video.PlaylistUtils
+import fr.bluecxt.core.utils.video.VideoThumbnails
 import keiyoushi.utils.useAsJsoup
 import okhttp3.Headers
 import okhttp3.OkHttpClient
@@ -35,12 +36,13 @@ class StreamHideExtractor(private val client: OkHttpClient, private val headers:
             ?: return emptyList()
 
         Log.d("StreamHideExtractor", "Playlist URL: $masterUrl")
+        val thumbnails = scriptBody?.let { VideoThumbnails.hintFromJwTracks(it, url) }
         playlistUtils.extractFromHls(
             playlistUrl = masterUrl,
             referer = url,
             masterHeaders = headers,
             videoHeaders = headers,
-        )
+        ).onEach { it.thumbnails = it.thumbnails ?: thumbnails }
     }.getOrElse { emptyList() }
 
     private fun getEmbedUrl(url: String): String = when {

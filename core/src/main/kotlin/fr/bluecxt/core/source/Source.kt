@@ -5,6 +5,8 @@ package fr.bluecxt.core.source
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -20,9 +22,12 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SAnimeSeasonUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.animesource.model.ThumbnailInfo
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.network.GET
 import fr.bluecxt.core.SERVER_LOG
+import fr.bluecxt.core.cache.LruCache
 import fr.bluecxt.core.extractors.router.getVideoServer
 import fr.bluecxt.core.filters.FilterProvider
 import fr.bluecxt.core.model.ContentUnavailableException
@@ -35,20 +40,29 @@ import fr.bluecxt.core.tmdb.fetchTmdbMetadata
 import fr.bluecxt.core.utils.EMPTY_MEMO
 import fr.bluecxt.core.utils.ERROR_MEMO
 import fr.bluecxt.core.utils.ExtensionResources
+import fr.bluecxt.core.utils.MEMO_KEY_IS_ERROR
 import fr.bluecxt.core.utils.NeedsRefactor
 import fr.bluecxt.core.utils.addClientHints
+import fr.bluecxt.core.utils.fromMemo
 import fr.bluecxt.core.utils.isErrorMemo
+import fr.bluecxt.core.utils.runCatchingCancellable
 import fr.bluecxt.core.utils.safeHttpCode
+import fr.bluecxt.core.utils.toMemo
+import fr.bluecxt.core.utils.video.VideoThumbnails
 import fr.bluecxt.core.utils.withDefaultHeaders
 import keiyoushi.core.BuildConfig
 import keiyoushi.utils.getPreferencesLazy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Dispatcher
@@ -67,7 +81,9 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Nombre d'extractions simultanées autorisées. */
@@ -194,8 +210,18 @@ abstract class Source :
 
     // ============================ Utils =============================
 
-    /** `memo` de la vidéo construite : vide, ou marqué en erreur pour que le tri la relègue. */
-    private fun ExtractedSource.memo(): JsonObject = if (isError) ERROR_MEMO else EMPTY_MEMO
+    /**
+     * `memo` de la vidéo construite : vide, marqué en erreur pour que le tri la relègue, et
+     * porteur de l'indice de vignettes quand l'extracteur en a trouvé un.
+     */
+    private fun ExtractedSource.memo(): JsonObject {
+        val hint = thumbnails?.takeIf { it.isUsable }
+        if (hint == null) return if (isError) ERROR_MEMO else EMPTY_MEMO
+        return buildJsonObject {
+            put(VideoThumbnails.MEMO_KEY, json.toMemo(hint))
+            if (isError) put(MEMO_KEY_IS_ERROR, JsonPrimitive(true))
+        }
+    }
 
     fun ExtractedSource.buildFromSource(lang: String?, name: String): Video {
         val sourceQuality = this.quality
@@ -740,6 +766,54 @@ abstract class Source :
         return SAnimeSeasonUpdate(updatedAnime, updatedSeasons)
     }
 
+    // ============================ Seeking thumbnails =============================
+
+    /** Vignettes déjà résolues, par piste : une même vidéo est réévaluée à chaque seek. */
+    private val thumbnailsCache = LruCache<String, ThumbnailInfo?>(maxEntries = THUMBNAILS_CACHE_SIZE, defaultTtl = THUMBNAILS_TTL)
+
+    /** En-têtes à présenter au CDN d'une planche, mémorisés au moment où la piste est lue. */
+    private val imageTileHeaders = LruCache<String, Headers>(maxEntries = THUMBNAILS_CACHE_SIZE, defaultTtl = THUMBNAILS_TTL)
+
+    /**
+     * Vignettes de seeking de [video] (extensions-lib 17).
+     *
+     * L'extracteur a publié un indice dans le `memo` de la vidéo ; la piste n'est téléchargée
+     * qu'ici, une seule fois par source, puis mise en cache.
+     *
+     * @param video vidéo lue par l'application.
+     * @return les tuiles et leurs planches, ou `null` quand la vidéo n'en publie pas.
+     */
+    override suspend fun getVideoThumbnails(video: Video): ThumbnailInfo? {
+        val hint = json.fromMemo<VideoThumbnails.Hint>(video.memo, VideoThumbnails.MEMO_KEY) ?: return null
+        if (!hint.isUsable) return null
+        val cacheKey = hint.vttUrl ?: hint.imageUrls.firstOrNull() ?: return null
+        val info = thumbnailsCache.getOrPut(cacheKey) {
+            VideoThumbnails.resolve(client, hint, video.headers ?: Headers.EMPTY)
+        } ?: return null
+        val tileHeaders = VideoThumbnails.tileHeaders(video.headers ?: Headers.EMPTY)
+        info.imageTileUrls.forEach { imageTileHeaders.put(it, tileHeaders) }
+        return info
+    }
+
+    /**
+     * Décode une planche de vignettes (extensions-lib 17).
+     *
+     * Les en-têtes mémorisés par [getVideoThumbnails] sont réutilisés : certains CDN refusent
+     * une planche demandée sans le `Referer` de la vidéo.
+     *
+     * @param url URL d'une planche annoncée par [getVideoThumbnails].
+     * @return l'image décodée, ou `null` si elle est illisible.
+     */
+    override suspend fun getImageTile(url: String): Bitmap? = withContext(Dispatchers.IO) {
+        val request = GET(url, imageTileHeaders.get(url) ?: VideoThumbnails.tileHeaders(Headers.EMPTY))
+        runCatchingCancellable {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                BitmapFactory.decodeStream(response.body.byteStream())
+            }
+        }.getOrNull()
+    }
+
     // ============================== Mandatory Stubs ==============================
     override suspend fun getAnimeDetails(anime: SAnime): SAnime = anime
     override fun popularAnimeRequest(page: Int): Request = throw UnsupportedOperationException()
@@ -757,6 +831,12 @@ abstract class Source :
     override fun videoListParse(response: Response, hoster: Hoster): List<Video> = throw UnsupportedOperationException()
 
     companion object {
+        /** Nombre de pistes et de planches dont les en-têtes sont mémorisés. */
+        private const val THUMBNAILS_CACHE_SIZE = 32
+
+        /** Durée de rétention d'une piste de vignettes résolue. */
+        private val THUMBNAILS_TTL = 30.minutes
+
         val QUALITY_REGEX = Regex("""(\d+)p""")
         val FPS_REGEX = Regex("""(\d+)fps""")
         val LANG_REGEX = Regex("\\((.*?)\\)")

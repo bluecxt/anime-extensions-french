@@ -50,9 +50,17 @@ android {
         shaders = false
         buildConfig = true
     }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
     compileOnly(libs.jspecify)
     compileOnly(libs.bundles.common)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.bundles.common)
+    testImplementation(kotlin("stdlib"))
 }
