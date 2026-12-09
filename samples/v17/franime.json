@@ -1,0 +1,912 @@
+{
+    "name": "FrAnime combined refresh",
+    "extension": "eu.kanade.tachiyomi.animeextension.fr.franime.FrAnime",
+    "tests": [
+        {
+            "name": "Four flag combinations",
+            "target": "GET_ANIME_EPISODE_UPDATE",
+            "input": {
+                "anime": {
+                    "url": "/anime/43222#s1",
+                    "title": "Shaman King (2021) Saison 1"
+                },
+                "episodes": []
+            },
+            "contract": {
+                "noStub": true
+            },
+            "expected": {
+                "episodeUpdates": [
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "/anime/43222#s1",
+                            "title": "Shaman King (2021) Saison 1",
+                            "artist": "Bridge, TV Tokyo, dentsu, Kodansha, King Records",
+                            "author": "米村正二, 古田丈司, 武井宏之",
+                            "description": "Date de sortie : 2021-04-01\nNote : 6.63 / 10\n\nLe médium Yoh Asakura participe à un tournoi opposant tous les 500 ans les shamans qui aspirent à devenir le tout-puissant Shaman King.",
+                            "thumbnailUrl": "https://image.tmdb.org/t/p/w500/tAOwHV9gwx3leW26Xch5gi16aII.jpg",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -2.0,
+                            "initialized": true
+                        },
+                        "episodes": [
+                            {
+                                "url": "/anime/43222?s=1&ep=52",
+                                "name": "Episode 52 - Shaman King : La fin de Dieu",
+                                "episodeNumber": 52.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/uHcyjroCbVBvqVrWUawrzwpbwbw.jpg",
+                                "summary": "Yoh et les autres subissent toute la puissance des nouveaux pouvoirs de Hao, mais le groupe pugnace résiste et refuse de perdre espoir."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=51",
+                                "name": "Episode 51 - La dernière épreuve : Le Tournoi des Shamans",
+                                "episodeNumber": 51.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/uCfA5tPZZGYTfItSZREN6g3g5t9.jpg",
+                                "summary": "Le groupe arrive au dernier biotope où il affronte Rutherfor, son adversaire la plus redoutable jusqu'ici."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=50",
+                                "name": "Episode 50 - La chute de Damko",
+                                "episodeNumber": 50.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/xiUCUL27ueeSDVnfon0iWBBMbUv.jpg",
+                                "summary": "Le sombre fardeau de Horohoro est enfin révélé lors du combat contre Kalim."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=49",
+                                "name": "Episode 49 - Bonne nuit",
+                                "episodeNumber": 49.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/QmVhfSqvLC5ttZSVatAGtEhG3s.jpg",
+                                "summary": "Yoh et les autres décident de s'octroyer un repos bien mérité à la résidence de Kalim, organisateur Paches. Mais une surprise ne tarde pas à arriver."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=48",
+                                "name": "Episode 48 - Jusqu'au bout",
+                                "episodeNumber": 48.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/hA3lkU8Bjlxbrb7Q6yO4dfGxThS.jpg",
+                                "summary": "Yoh et les autres donnent tout, mais Hao parvient à atteindre le sanctuaire du roi malgré tous leurs efforts et leurs sacrifices."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=47",
+                                "name": "Episode 47 - Les plantes",
+                                "episodeNumber": 47.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/sM6NPNhECeizMer7J1HwbRkPojg.jpg",
+                                "summary": "Le gagnant du Tournoi des Shamans va enfin être révélé. Yoh et les autres tentent d'empêcher Hao de s'unir au Great Spirit."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=46",
+                                "name": "Episode 46 - La vraie justice",
+                                "episodeNumber": 46.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/cS6IBaoeCuI8AsFDQtb3DRjW9NT.jpg",
+                                "summary": "Yoh et les autres entrent dans la zone de la deuxième phase du tournoi, mais alors que les hostilités n'ont pas encore commencé, Yoh fait une déclaration surprenante."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=45",
+                                "name": "Episode 45 - Le premier et le dernier",
+                                "episodeNumber": 45.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/fmnugbhmxwuFpyhexaO7HQrsCWp.jpg",
+                                "summary": "Le combat entre l'équipe des sources d'eaux chaudes de Fumbari et l'équipe Ren débute, et le match prend une tournure inattendue avant la contre-attaque de Yoh."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=44",
+                                "name": "Episode 44 - Une conversation tranquille",
+                                "episodeNumber": 44.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/7gGh5bavCwTXJaT2A3m8P8Ygehy.jpg",
+                                "summary": "Les larbins de Hao commencent à douter de ses intentions. Anna affronte Hao qui révèle son Over Soul suprême. Le groupe de Yoh monte sur le ring du Tournoi des Shamans."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=43",
+                                "name": "Episode 43 - La fin d'un rêve",
+                                "episodeNumber": 43.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/ckkJ68oSILUQ0YJVZtBypOEPUXe.jpg",
+                                "summary": "Marco et les autres tentent désespérément de résister à l'attaque de Hao pour protéger Jeanne. L'affrontement entre Hao et les X-Laws provoque une crise inattendue."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=42",
+                                "name": "Episode 42 - Une grande épreuve",
+                                "episodeNumber": 42.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/AqlyqZjkT3ZMl9rCnV7N0RuHrLT.jpg",
+                                "summary": "Yoh continue de tracer sa route grâce à son nouveau pouvoir. Tandis que le Tournoi des Shamans s'intensifie, une épreuve inédite attend l'équipe de Yoh."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=41",
+                                "name": "Episode 41 - Rencontres en enfer",
+                                "episodeNumber": 41.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/4Rx79ci5AJlBRNi43sFi1D2DcJw.jpg",
+                                "summary": "Horohoro décroche la victoire pour l'équipe de Ren, qui va devoir combattre l'équipe des sources d'eaux chaudes de Fumbari. Un groupe louche approche Yoh et les autres."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=40",
+                                "name": "Episode 40 - L'humilité",
+                                "episodeNumber": 40.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/jv7raW45Q87NLT3c1D9jMUlNExT.jpg",
+                                "summary": "Tandis qu'on atteint les derniers stades de la compétition, l'équipe de Ren appréhende la bataille contre des adversaires capables d'annihiler l'Over Soul de quiconque."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=39",
+                                "name": "Episode 39 - Le sommet",
+                                "episodeNumber": 39.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/lTYb2B0Nr3GBFAYUCKl8HkQUmFm.jpg",
+                                "summary": "Le combat de Yoh contre les X-Laws pour réintégrer le Tournoi des Shamans se termine quand Luchist Lasso et Jeanne entrent en lice. Yoh révèle son plan pour vaincre Hao."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=38",
+                                "name": "Episode 38 - La graduation",
+                                "episodeNumber": 38.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/AqGoFakfxTYb5ca9nujoi6V0Grb.jpg",
+                                "summary": "Opacho apparaît devant Yoh porteuse d'un message : Yoh doit reprendre le Tournoi des Shamans, sinon Hao détruira le Golem et les enfants. Que va décider Yoh ?"
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=37",
+                                "name": "Episode 37 - Vents de rire",
+                                "episodeNumber": 37.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/l2acgNHPMKfHZfhg2GoLV0POy5U.jpg",
+                                "summary": "Le nouvel utilisateur du Golem fait un carnage, tandis que Ren, Redseb et les autres échafaudent un plan pour le ramener à la raison. Hao donne une mission à Opacho."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=36",
+                                "name": "Episode 36 - Redseb et Seyrarm",
+                                "episodeNumber": 36.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/jWe66ZhRhmOHXsMoVyyDkmjHFWL.jpg",
+                                "summary": "Les frères Redseb et Seyrarm, équipiers de Mikihisa, veulent se venger de la personne qui a tué leur père, mais Yoh s'interpose avant qu'il ne soit trop tard."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=35",
+                                "name": "Episode 35 - La réunion",
+                                "episodeNumber": 35.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/443cQAbooNKL0KPu4lK3CWFyLX3.jpg",
+                                "summary": "Horohoro termine son combat avec l'équipe de Brocken. Lyserg ramène Horohoro blessé à l'équipe de Yoh quand Peyote porte une attaque mortelle."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=34",
+                                "name": "Episode 34 - Être roi",
+                                "episodeNumber": 34.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/9IpxYocaZf1Iz2q5uilaFZGb4Xs.jpg",
+                                "summary": "Yoh a renoncé à devenir le Shaman King. Ryu et Manta espionnent Jeanne tandis qu'elle ressuscite Ren, un acte aux effets collatéraux inattendus."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=33",
+                                "name": "Episode 33 - Le mont Osore IV",
+                                "episodeNumber": 33.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/4jtYIeo8w6nAroClP0BZEfl8bMT.jpg",
+                                "summary": "Yoh et Matamune arrivent au mont Osore pour sauver Anna du démon géant né du cœur des gens. Cette fois-ci, Yoh n'a pas le droit à l'erreur."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=32",
+                                "name": "Episode 32 - Le mont Osore III",
+                                "episodeNumber": 32.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/uAdga7hrxn715AyUJftqHN9mJJE.jpg",
+                                "summary": "Lors d'une visite au sanctuaire pour le Nouvel An, Anna et Yoh se rapprochent peu à peu, mais les pouvoirs d'Anna provoquent une situation périlleuse."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=31",
+                                "name": "Episode 31 - Le mont Osore II",
+                                "episodeNumber": 31.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/yRHtC4UQgc29Q6InjhwMdangiki.jpg",
+                                "summary": "Yoh essaie de comprendre sa fiancée, qui continue à le rejeter, et la manière dont elle est liée au démon qui attaque la ville. Le passé de Matamune est révélé."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=30",
+                                "name": "Episode 30 - Le mont Osore",
+                                "episodeNumber": 30.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/tQ9gTALfs2E33jDOCZZm9GTrgB3.jpg",
+                                "summary": "Yoh accepte les conditions de Jeanne comme paiement pour la guérison de Ren, au grand dam de leurs amis. Anna se souvient de sa rencontre avec Yoh, il y a cinq ans."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=29",
+                                "name": "Episode 29 - Emeth",
+                                "episodeNumber": 29.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/voB59kYas61G1tvkW8Ab7s1ftQI.jpg",
+                                "summary": "Pendant qu'Anna aide l'équipe de Mikihisa à s'échapper pour participer au Tournoi des Shamans, le combat de Tamao et Jun contre l'équipe Hana-gumi de Hao s'intensifie."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=28",
+                                "name": "Episode 28 - La décision de Yoh",
+                                "episodeNumber": 28.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/dtRax0ixmEK6OdytkBB0KYkHAC.jpg",
+                                "summary": "Avec un Ren blessé, Horohoro et Joco essaient d'échapper à Peyote Díaz, un partisan de Hao, mais Yoh arrive et surprend tout le monde. Ailleurs, Anna passe à l'action."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=27",
+                                "name": "Episode 27 - Adieu pour toujours",
+                                "episodeNumber": 27.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/fYFMr5wf8ot3y5szYoG2KJBPXkt.jpg",
+                                "summary": "Ren gagne en puissance après avoir affronté son adversaire. Alors que le Tournoi des Shamans se poursuit, les disciples de Hao ciblent des équipes en dehors du ring."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=26",
+                                "name": "Episode 26 - Le Typhon de Mikihisa",
+                                "episodeNumber": 26.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/qc9KpuULstKGPeW4yUce8WIcxYa.jpg",
+                                "summary": "La révélation concernant Hao surprend les amis de Yoh. Plus tard, un mystérieux homme masqué apparaît devant Ren et sa bande, offrant de les rendre plus forts."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=25",
+                                "name": "Episode 25 - Hao Asakura, le grand Onmyoji",
+                                "episodeNumber": 25.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/u1ZanhORKyAQmSfImlpWSzIpyFe.jpg",
+                                "summary": "Impuissant, Yoh assiste à la lutte désespérée de l'équipe X-III contre Hao, qui dévoile le secret de sa naissance et son lien millénaire avec le clan Asakura."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=24",
+                                "name": "Episode 24 - Méfiance",
+                                "episodeNumber": 24.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/tJv3zODccb0Mt4PV7eUPPRUtA7E.jpg",
+                                "summary": "Lorsque Yoh rencontre Lyserg pour un entretien très attendu, d'autres protagonistes embusqués interviennent. L'équipe X-III des X-Laws défie l'équipe Hoshi-gumi de Hao."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=23",
+                                "name": "Episode 23 - Le Pouvoir de Yoh",
+                                "episodeNumber": 23.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/fSzIM0ar9bZ98R9wrICRLec0AKT.jpg",
+                                "summary": "Débordés par le nouvel Over Soul de Faust, les Icemen cèdent sous la pression... puis lancent une contre-attaque spéciale, peu avant la fin de la partie."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=22",
+                                "name": "Episode 22 - Où tu iras, j'irai",
+                                "episodeNumber": 22.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/ctu4r33nP9FTZRMtjRpROxuwOXC.jpg",
+                                "summary": "L'équipe des thermes Funbari entame son premier match contre les Icemen. C'est alors que Yoh promet de les vaincre en un seul coup grâce à un pouvoir unique."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=21",
+                                "name": "Episode 21 - Jeanne, l'Iron Maiden",
+                                "episodeNumber": 21.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/f51UXCC5gaBj9anlW1dETw4jBtp.jpg",
+                                "summary": "L'équipe X-I des X-Laws et celle des Niles d'Égypte entament le deuxième combat. Mais le nouveau membre des X-I n'est que trop familier au groupe de Yoh."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=20",
+                                "name": "Episode 20 - Le Noël de Joco",
+                                "episodeNumber": 20.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/3D2JhAxovIUgGsqKauUAReeiauF.jpg",
+                                "summary": "L'équipe de Ren affronte les larbins de Hao, de l'équipe Tsuchi-gumi. Joco se remémore une relation passée après avoir été acculé dans une situation désespérée."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=19",
+                                "name": "Episode 19 - Jaguar",
+                                "episodeNumber": 19.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/slJICHrSn0GdIhrviQnmYHOB4No.jpg",
+                                "summary": "En cherchant Lyserg, Yoh et ses amis tombent sur Faust, qui leur fait une offre surprenante. Le décor enfin planté, le Tournoi des Shamans peut commencer !"
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=18",
+                                "name": "Episode 18 - Le Great Spirit et mon équipe",
+                                "episodeNumber": 18.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/fc6MS5KK1HDNVvbSeDj2uO6N0T2.jpg",
+                                "summary": "Yoh et ses compagnons atteignent le village de la tribu des Paches, font une rencontre et apprennent le but du Tournoi des Shamans. Un shaman enjoué intègre l'équipe."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=17",
+                                "name": "Episode 17 - Armes angéliques",
+                                "episodeNumber": 17.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/orJTqJDDM7KWGpDKv3cCsjWQs76.jpg",
+                                "summary": "Face à Boris, Ryu déploie un nouveau pouvoir acquis lors de son entraînement avec Yohmei, le grand-père de Yoh. Un personnage inattendu apparaît devant Manta et Anna."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=16",
+                                "name": "Episode 16 - Place à la mégabanane",
+                                "episodeNumber": 16.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/zMwHALhfTbocIaSmSFeh2tVkC5U.jpg",
+                                "summary": "Avides de réponses, Yoh et son groupe arrivent enfin au village ancestral de la tribu des Paches. Mais les partisans de Hao ne leur réservent pas un bon accueil."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=15",
+                                "name": "Episode 15 - Quand tout s'assemble",
+                                "episodeNumber": 15.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/iXbA7ATKAewKZxgPfstjgXqyBbF.jpg",
+                                "summary": "Yohmei charge Anna de remettre un livre ancien de la famille Asakura à Yoh aux États-Unis. Kororo, la gardienne fantôme d'Horohoro, disparaît."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=14",
+                                "name": "Episode 14 - Lyserg le justicier",
+                                "episodeNumber": 14.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/96PL8t7l7tuvWz0WvSGfZq72tKm.jpg",
+                                "summary": "Alors que Yoh et les autres se préparent à visiter une localité où se situait jadis le village des Paches, le radiesthésiste Lyserg surgit et demande à se joindre à eux."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=13",
+                                "name": "Episode 13 - Et Hao !",
+                                "episodeNumber": 13.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/whwaPABIQIGXDEDa92g6wQjkq3E.jpg",
+                                "summary": "Le groupe de Yoh rencontre le futur roi. Les participants du grand tournoi montent à bord d'un avion, sans savoir que leur première épreuve est sur le point de commencer."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=12",
+                                "name": "Episode 12 - Ren contre En : la fin des Tao",
+                                "episodeNumber": 12.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/xVX0avPgPzSVC0vtEMTjoR0HdrB.jpg",
+                                "summary": "Ren et ses alliés se dirigent vers En. Le chef de la famille Tao est certes un grand ennemi, mais Yoh et son groupe ne sont pas du genre à baisser les bras."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=11",
+                                "name": "Episode 11 - L'histoire de deux hommes",
+                                "episodeNumber": 11.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/rOE0OlwUkSo1knDLfJ9iDvHkUQr.jpg",
+                                "summary": "De retour chez lui, Ren est emprisonné et jure de vaincre son père après avoir perdu un combat contre lui. Yoh et les autres se rendent en Chine pour libérer Ren."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=10",
+                                "name": "Episode 10 - Une nuit dans la flamme",
+                                "episodeNumber": 10.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/8yR5dGGqWc040MchGpYmms3OD6n.jpg",
+                                "summary": "Ren retourne en Chine pour s'occuper d'affaires en suspens. Les moines BōZ tendent un piège à Yoh et à Tamao, mais un visage familier leur vient en aide."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=9",
+                                "name": "Episode 9 - Yoh contre Ren : retrouvailles",
+                                "episodeNumber": 9.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/89iEtYzixgNplIqI28qZf0NCXAT.jpg",
+                                "summary": "Rivaux prédestinés, Yoh et Ren se livrent une lutte sans merci lors du dernier combat des éliminatoires. Lequel des deux remportera sa place pour le grand tournoi ?"
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=8",
+                                "name": "Episode 8 - Progrès",
+                                "episodeNumber": 8.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/gZm0f7U1BPEbRCD6jHcKDGRydEv.jpg",
+                                "summary": "Ren est le prochain adversaire de Yoh, qui s'éloigne de Manta pour ne pas le mettre en danger. De retour à Izumo, Yoh poursuit son entraînement."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=7",
+                                "name": "Episode 7 - Un certain courage",
+                                "episodeNumber": 7.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/9oIYMo5HdTKD4JWprxsJZosiMhI.jpg",
+                                "summary": "Faust VIII, un nécromancien capable de contrôler les cadavres, attise la colère de Yoh lorsqu'il se sert de Manta pour réaliser une cruelle expérience avant leur duel."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=6",
+                                "name": "Episode 6 - Yoh contre Horohoro !",
+                                "episodeNumber": 6.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/iKjkt9gdcvXJkvvbxSWghXG2j4U.jpg",
+                                "summary": "Qualifié pour le tournoi, Yoh affronte son premier adversaire : Horohoro d'Hokkaido, un fier shaman de la tribu des Aïnou, capable de contrôler la glace et la neige."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=5",
+                                "name": "Episode 5 - Over Soul",
+                                "episodeNumber": 5.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/2wXOK1HhfBdnnCH5J37QWYD5eu9.jpg",
+                                "summary": "Les cinq esprits d'animaux de Silva, un membre de la tribu des Paches, s'abattent sur Yoh afin de vérifier qu'il est bien digne de participer au Tournoi des Shamans."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=4",
+                                "name": "Episode 4 - Petit nid douillet",
+                                "episodeNumber": 4.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/827P2isdPQl4SsAcUeSYEJP3J04.jpg",
+                                "summary": "Après avoir possédé Ryu, Tokageroh prend Manta en otage. Yoh et Amidamaru le combattent, mais Tokageroh brandit Harusame, ce qui les met en difficulté."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=3",
+                                "name": "Episode 3 - Anna et Tao Jun",
+                                "episodeNumber": 3.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/raJEZpwDMoRagafPS5o6qu1VFFu.jpg",
+                                "summary": "Anna met Yoh au courant du nouveau tournoi destiné à couronner le prochain Shaman King. Jun, la sœur de Ren, défie Yoh au combat pour remporter Amidamaru."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=2",
+                                "name": "Episode 2 - Un autre shaman",
+                                "episodeNumber": 2.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/shinDmj5J5t86XY3NHAOgZwToZW.jpg",
+                                "summary": "Yoh et Manta rencontrent le shaman Ren, qui ne montre aucune clémence face à une bande de voyous. Outré de voir Ren abuser de ses pouvoirs, Yoh le défie au combat."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=1",
+                                "name": "Episode 1 - Celui qui danse avec les fantômes",
+                                "episodeNumber": 1.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/nRF20t7Foek1ufbJ6BK2yssq7oz.jpg",
+                                "summary": "Le shaman Yoh Asakura propose à son nouveau camarade de classe Manta de l'aider à faire face à un célèbre voyou grâce à l'esprit d'un légendaire samouraï."
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "/anime/43222#s1",
+                            "title": "Shaman King (2021) Saison 1",
+                            "artist": "Bridge, TV Tokyo, dentsu, Kodansha, King Records",
+                            "author": "米村正二, 古田丈司, 武井宏之",
+                            "description": "Date de sortie : 2021-04-01\nNote : 6.63 / 10\n\nLe médium Yoh Asakura participe à un tournoi opposant tous les 500 ans les shamans qui aspirent à devenir le tout-puissant Shaman King.",
+                            "thumbnailUrl": "https://image.tmdb.org/t/p/w500/tAOwHV9gwx3leW26Xch5gi16aII.jpg",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -2.0,
+                            "initialized": true
+                        }
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "/anime/43222#s1",
+                            "title": "Shaman King (2021) Saison 1",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        },
+                        "episodes": [
+                            {
+                                "url": "/anime/43222?s=1&ep=52",
+                                "name": "Episode 52 - Shaman King : La fin de Dieu",
+                                "episodeNumber": 52.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/uHcyjroCbVBvqVrWUawrzwpbwbw.jpg",
+                                "summary": "Yoh et les autres subissent toute la puissance des nouveaux pouvoirs de Hao, mais le groupe pugnace résiste et refuse de perdre espoir."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=51",
+                                "name": "Episode 51 - La dernière épreuve : Le Tournoi des Shamans",
+                                "episodeNumber": 51.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/uCfA5tPZZGYTfItSZREN6g3g5t9.jpg",
+                                "summary": "Le groupe arrive au dernier biotope où il affronte Rutherfor, son adversaire la plus redoutable jusqu'ici."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=50",
+                                "name": "Episode 50 - La chute de Damko",
+                                "episodeNumber": 50.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/xiUCUL27ueeSDVnfon0iWBBMbUv.jpg",
+                                "summary": "Le sombre fardeau de Horohoro est enfin révélé lors du combat contre Kalim."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=49",
+                                "name": "Episode 49 - Bonne nuit",
+                                "episodeNumber": 49.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/QmVhfSqvLC5ttZSVatAGtEhG3s.jpg",
+                                "summary": "Yoh et les autres décident de s'octroyer un repos bien mérité à la résidence de Kalim, organisateur Paches. Mais une surprise ne tarde pas à arriver."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=48",
+                                "name": "Episode 48 - Jusqu'au bout",
+                                "episodeNumber": 48.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/hA3lkU8Bjlxbrb7Q6yO4dfGxThS.jpg",
+                                "summary": "Yoh et les autres donnent tout, mais Hao parvient à atteindre le sanctuaire du roi malgré tous leurs efforts et leurs sacrifices."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=47",
+                                "name": "Episode 47 - Les plantes",
+                                "episodeNumber": 47.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/sM6NPNhECeizMer7J1HwbRkPojg.jpg",
+                                "summary": "Le gagnant du Tournoi des Shamans va enfin être révélé. Yoh et les autres tentent d'empêcher Hao de s'unir au Great Spirit."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=46",
+                                "name": "Episode 46 - La vraie justice",
+                                "episodeNumber": 46.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/cS6IBaoeCuI8AsFDQtb3DRjW9NT.jpg",
+                                "summary": "Yoh et les autres entrent dans la zone de la deuxième phase du tournoi, mais alors que les hostilités n'ont pas encore commencé, Yoh fait une déclaration surprenante."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=45",
+                                "name": "Episode 45 - Le premier et le dernier",
+                                "episodeNumber": 45.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/fmnugbhmxwuFpyhexaO7HQrsCWp.jpg",
+                                "summary": "Le combat entre l'équipe des sources d'eaux chaudes de Fumbari et l'équipe Ren débute, et le match prend une tournure inattendue avant la contre-attaque de Yoh."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=44",
+                                "name": "Episode 44 - Une conversation tranquille",
+                                "episodeNumber": 44.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/7gGh5bavCwTXJaT2A3m8P8Ygehy.jpg",
+                                "summary": "Les larbins de Hao commencent à douter de ses intentions. Anna affronte Hao qui révèle son Over Soul suprême. Le groupe de Yoh monte sur le ring du Tournoi des Shamans."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=43",
+                                "name": "Episode 43 - La fin d'un rêve",
+                                "episodeNumber": 43.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/ckkJ68oSILUQ0YJVZtBypOEPUXe.jpg",
+                                "summary": "Marco et les autres tentent désespérément de résister à l'attaque de Hao pour protéger Jeanne. L'affrontement entre Hao et les X-Laws provoque une crise inattendue."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=42",
+                                "name": "Episode 42 - Une grande épreuve",
+                                "episodeNumber": 42.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/AqlyqZjkT3ZMl9rCnV7N0RuHrLT.jpg",
+                                "summary": "Yoh continue de tracer sa route grâce à son nouveau pouvoir. Tandis que le Tournoi des Shamans s'intensifie, une épreuve inédite attend l'équipe de Yoh."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=41",
+                                "name": "Episode 41 - Rencontres en enfer",
+                                "episodeNumber": 41.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/4Rx79ci5AJlBRNi43sFi1D2DcJw.jpg",
+                                "summary": "Horohoro décroche la victoire pour l'équipe de Ren, qui va devoir combattre l'équipe des sources d'eaux chaudes de Fumbari. Un groupe louche approche Yoh et les autres."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=40",
+                                "name": "Episode 40 - L'humilité",
+                                "episodeNumber": 40.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/jv7raW45Q87NLT3c1D9jMUlNExT.jpg",
+                                "summary": "Tandis qu'on atteint les derniers stades de la compétition, l'équipe de Ren appréhende la bataille contre des adversaires capables d'annihiler l'Over Soul de quiconque."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=39",
+                                "name": "Episode 39 - Le sommet",
+                                "episodeNumber": 39.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/lTYb2B0Nr3GBFAYUCKl8HkQUmFm.jpg",
+                                "summary": "Le combat de Yoh contre les X-Laws pour réintégrer le Tournoi des Shamans se termine quand Luchist Lasso et Jeanne entrent en lice. Yoh révèle son plan pour vaincre Hao."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=38",
+                                "name": "Episode 38 - La graduation",
+                                "episodeNumber": 38.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/AqGoFakfxTYb5ca9nujoi6V0Grb.jpg",
+                                "summary": "Opacho apparaît devant Yoh porteuse d'un message : Yoh doit reprendre le Tournoi des Shamans, sinon Hao détruira le Golem et les enfants. Que va décider Yoh ?"
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=37",
+                                "name": "Episode 37 - Vents de rire",
+                                "episodeNumber": 37.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/l2acgNHPMKfHZfhg2GoLV0POy5U.jpg",
+                                "summary": "Le nouvel utilisateur du Golem fait un carnage, tandis que Ren, Redseb et les autres échafaudent un plan pour le ramener à la raison. Hao donne une mission à Opacho."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=36",
+                                "name": "Episode 36 - Redseb et Seyrarm",
+                                "episodeNumber": 36.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/jWe66ZhRhmOHXsMoVyyDkmjHFWL.jpg",
+                                "summary": "Les frères Redseb et Seyrarm, équipiers de Mikihisa, veulent se venger de la personne qui a tué leur père, mais Yoh s'interpose avant qu'il ne soit trop tard."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=35",
+                                "name": "Episode 35 - La réunion",
+                                "episodeNumber": 35.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/443cQAbooNKL0KPu4lK3CWFyLX3.jpg",
+                                "summary": "Horohoro termine son combat avec l'équipe de Brocken. Lyserg ramène Horohoro blessé à l'équipe de Yoh quand Peyote porte une attaque mortelle."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=34",
+                                "name": "Episode 34 - Être roi",
+                                "episodeNumber": 34.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/9IpxYocaZf1Iz2q5uilaFZGb4Xs.jpg",
+                                "summary": "Yoh a renoncé à devenir le Shaman King. Ryu et Manta espionnent Jeanne tandis qu'elle ressuscite Ren, un acte aux effets collatéraux inattendus."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=33",
+                                "name": "Episode 33 - Le mont Osore IV",
+                                "episodeNumber": 33.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/4jtYIeo8w6nAroClP0BZEfl8bMT.jpg",
+                                "summary": "Yoh et Matamune arrivent au mont Osore pour sauver Anna du démon géant né du cœur des gens. Cette fois-ci, Yoh n'a pas le droit à l'erreur."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=32",
+                                "name": "Episode 32 - Le mont Osore III",
+                                "episodeNumber": 32.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/uAdga7hrxn715AyUJftqHN9mJJE.jpg",
+                                "summary": "Lors d'une visite au sanctuaire pour le Nouvel An, Anna et Yoh se rapprochent peu à peu, mais les pouvoirs d'Anna provoquent une situation périlleuse."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=31",
+                                "name": "Episode 31 - Le mont Osore II",
+                                "episodeNumber": 31.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/yRHtC4UQgc29Q6InjhwMdangiki.jpg",
+                                "summary": "Yoh essaie de comprendre sa fiancée, qui continue à le rejeter, et la manière dont elle est liée au démon qui attaque la ville. Le passé de Matamune est révélé."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=30",
+                                "name": "Episode 30 - Le mont Osore",
+                                "episodeNumber": 30.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/tQ9gTALfs2E33jDOCZZm9GTrgB3.jpg",
+                                "summary": "Yoh accepte les conditions de Jeanne comme paiement pour la guérison de Ren, au grand dam de leurs amis. Anna se souvient de sa rencontre avec Yoh, il y a cinq ans."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=29",
+                                "name": "Episode 29 - Emeth",
+                                "episodeNumber": 29.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/voB59kYas61G1tvkW8Ab7s1ftQI.jpg",
+                                "summary": "Pendant qu'Anna aide l'équipe de Mikihisa à s'échapper pour participer au Tournoi des Shamans, le combat de Tamao et Jun contre l'équipe Hana-gumi de Hao s'intensifie."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=28",
+                                "name": "Episode 28 - La décision de Yoh",
+                                "episodeNumber": 28.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/dtRax0ixmEK6OdytkBB0KYkHAC.jpg",
+                                "summary": "Avec un Ren blessé, Horohoro et Joco essaient d'échapper à Peyote Díaz, un partisan de Hao, mais Yoh arrive et surprend tout le monde. Ailleurs, Anna passe à l'action."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=27",
+                                "name": "Episode 27 - Adieu pour toujours",
+                                "episodeNumber": 27.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/fYFMr5wf8ot3y5szYoG2KJBPXkt.jpg",
+                                "summary": "Ren gagne en puissance après avoir affronté son adversaire. Alors que le Tournoi des Shamans se poursuit, les disciples de Hao ciblent des équipes en dehors du ring."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=26",
+                                "name": "Episode 26 - Le Typhon de Mikihisa",
+                                "episodeNumber": 26.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/qc9KpuULstKGPeW4yUce8WIcxYa.jpg",
+                                "summary": "La révélation concernant Hao surprend les amis de Yoh. Plus tard, un mystérieux homme masqué apparaît devant Ren et sa bande, offrant de les rendre plus forts."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=25",
+                                "name": "Episode 25 - Hao Asakura, le grand Onmyoji",
+                                "episodeNumber": 25.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/u1ZanhORKyAQmSfImlpWSzIpyFe.jpg",
+                                "summary": "Impuissant, Yoh assiste à la lutte désespérée de l'équipe X-III contre Hao, qui dévoile le secret de sa naissance et son lien millénaire avec le clan Asakura."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=24",
+                                "name": "Episode 24 - Méfiance",
+                                "episodeNumber": 24.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/tJv3zODccb0Mt4PV7eUPPRUtA7E.jpg",
+                                "summary": "Lorsque Yoh rencontre Lyserg pour un entretien très attendu, d'autres protagonistes embusqués interviennent. L'équipe X-III des X-Laws défie l'équipe Hoshi-gumi de Hao."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=23",
+                                "name": "Episode 23 - Le Pouvoir de Yoh",
+                                "episodeNumber": 23.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/fSzIM0ar9bZ98R9wrICRLec0AKT.jpg",
+                                "summary": "Débordés par le nouvel Over Soul de Faust, les Icemen cèdent sous la pression... puis lancent une contre-attaque spéciale, peu avant la fin de la partie."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=22",
+                                "name": "Episode 22 - Où tu iras, j'irai",
+                                "episodeNumber": 22.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/ctu4r33nP9FTZRMtjRpROxuwOXC.jpg",
+                                "summary": "L'équipe des thermes Funbari entame son premier match contre les Icemen. C'est alors que Yoh promet de les vaincre en un seul coup grâce à un pouvoir unique."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=21",
+                                "name": "Episode 21 - Jeanne, l'Iron Maiden",
+                                "episodeNumber": 21.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/f51UXCC5gaBj9anlW1dETw4jBtp.jpg",
+                                "summary": "L'équipe X-I des X-Laws et celle des Niles d'Égypte entament le deuxième combat. Mais le nouveau membre des X-I n'est que trop familier au groupe de Yoh."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=20",
+                                "name": "Episode 20 - Le Noël de Joco",
+                                "episodeNumber": 20.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/3D2JhAxovIUgGsqKauUAReeiauF.jpg",
+                                "summary": "L'équipe de Ren affronte les larbins de Hao, de l'équipe Tsuchi-gumi. Joco se remémore une relation passée après avoir été acculé dans une situation désespérée."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=19",
+                                "name": "Episode 19 - Jaguar",
+                                "episodeNumber": 19.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/slJICHrSn0GdIhrviQnmYHOB4No.jpg",
+                                "summary": "En cherchant Lyserg, Yoh et ses amis tombent sur Faust, qui leur fait une offre surprenante. Le décor enfin planté, le Tournoi des Shamans peut commencer !"
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=18",
+                                "name": "Episode 18 - Le Great Spirit et mon équipe",
+                                "episodeNumber": 18.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/fc6MS5KK1HDNVvbSeDj2uO6N0T2.jpg",
+                                "summary": "Yoh et ses compagnons atteignent le village de la tribu des Paches, font une rencontre et apprennent le but du Tournoi des Shamans. Un shaman enjoué intègre l'équipe."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=17",
+                                "name": "Episode 17 - Armes angéliques",
+                                "episodeNumber": 17.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/orJTqJDDM7KWGpDKv3cCsjWQs76.jpg",
+                                "summary": "Face à Boris, Ryu déploie un nouveau pouvoir acquis lors de son entraînement avec Yohmei, le grand-père de Yoh. Un personnage inattendu apparaît devant Manta et Anna."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=16",
+                                "name": "Episode 16 - Place à la mégabanane",
+                                "episodeNumber": 16.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/zMwHALhfTbocIaSmSFeh2tVkC5U.jpg",
+                                "summary": "Avides de réponses, Yoh et son groupe arrivent enfin au village ancestral de la tribu des Paches. Mais les partisans de Hao ne leur réservent pas un bon accueil."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=15",
+                                "name": "Episode 15 - Quand tout s'assemble",
+                                "episodeNumber": 15.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/iXbA7ATKAewKZxgPfstjgXqyBbF.jpg",
+                                "summary": "Yohmei charge Anna de remettre un livre ancien de la famille Asakura à Yoh aux États-Unis. Kororo, la gardienne fantôme d'Horohoro, disparaît."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=14",
+                                "name": "Episode 14 - Lyserg le justicier",
+                                "episodeNumber": 14.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/96PL8t7l7tuvWz0WvSGfZq72tKm.jpg",
+                                "summary": "Alors que Yoh et les autres se préparent à visiter une localité où se situait jadis le village des Paches, le radiesthésiste Lyserg surgit et demande à se joindre à eux."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=13",
+                                "name": "Episode 13 - Et Hao !",
+                                "episodeNumber": 13.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/whwaPABIQIGXDEDa92g6wQjkq3E.jpg",
+                                "summary": "Le groupe de Yoh rencontre le futur roi. Les participants du grand tournoi montent à bord d'un avion, sans savoir que leur première épreuve est sur le point de commencer."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=12",
+                                "name": "Episode 12 - Ren contre En : la fin des Tao",
+                                "episodeNumber": 12.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/xVX0avPgPzSVC0vtEMTjoR0HdrB.jpg",
+                                "summary": "Ren et ses alliés se dirigent vers En. Le chef de la famille Tao est certes un grand ennemi, mais Yoh et son groupe ne sont pas du genre à baisser les bras."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=11",
+                                "name": "Episode 11 - L'histoire de deux hommes",
+                                "episodeNumber": 11.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/rOE0OlwUkSo1knDLfJ9iDvHkUQr.jpg",
+                                "summary": "De retour chez lui, Ren est emprisonné et jure de vaincre son père après avoir perdu un combat contre lui. Yoh et les autres se rendent en Chine pour libérer Ren."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=10",
+                                "name": "Episode 10 - Une nuit dans la flamme",
+                                "episodeNumber": 10.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/8yR5dGGqWc040MchGpYmms3OD6n.jpg",
+                                "summary": "Ren retourne en Chine pour s'occuper d'affaires en suspens. Les moines BōZ tendent un piège à Yoh et à Tamao, mais un visage familier leur vient en aide."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=9",
+                                "name": "Episode 9 - Yoh contre Ren : retrouvailles",
+                                "episodeNumber": 9.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/89iEtYzixgNplIqI28qZf0NCXAT.jpg",
+                                "summary": "Rivaux prédestinés, Yoh et Ren se livrent une lutte sans merci lors du dernier combat des éliminatoires. Lequel des deux remportera sa place pour le grand tournoi ?"
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=8",
+                                "name": "Episode 8 - Progrès",
+                                "episodeNumber": 8.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/gZm0f7U1BPEbRCD6jHcKDGRydEv.jpg",
+                                "summary": "Ren est le prochain adversaire de Yoh, qui s'éloigne de Manta pour ne pas le mettre en danger. De retour à Izumo, Yoh poursuit son entraînement."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=7",
+                                "name": "Episode 7 - Un certain courage",
+                                "episodeNumber": 7.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/9oIYMo5HdTKD4JWprxsJZosiMhI.jpg",
+                                "summary": "Faust VIII, un nécromancien capable de contrôler les cadavres, attise la colère de Yoh lorsqu'il se sert de Manta pour réaliser une cruelle expérience avant leur duel."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=6",
+                                "name": "Episode 6 - Yoh contre Horohoro !",
+                                "episodeNumber": 6.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/iKjkt9gdcvXJkvvbxSWghXG2j4U.jpg",
+                                "summary": "Qualifié pour le tournoi, Yoh affronte son premier adversaire : Horohoro d'Hokkaido, un fier shaman de la tribu des Aïnou, capable de contrôler la glace et la neige."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=5",
+                                "name": "Episode 5 - Over Soul",
+                                "episodeNumber": 5.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/2wXOK1HhfBdnnCH5J37QWYD5eu9.jpg",
+                                "summary": "Les cinq esprits d'animaux de Silva, un membre de la tribu des Paches, s'abattent sur Yoh afin de vérifier qu'il est bien digne de participer au Tournoi des Shamans."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=4",
+                                "name": "Episode 4 - Petit nid douillet",
+                                "episodeNumber": 4.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/827P2isdPQl4SsAcUeSYEJP3J04.jpg",
+                                "summary": "Après avoir possédé Ryu, Tokageroh prend Manta en otage. Yoh et Amidamaru le combattent, mais Tokageroh brandit Harusame, ce qui les met en difficulté."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=3",
+                                "name": "Episode 3 - Anna et Tao Jun",
+                                "episodeNumber": 3.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/raJEZpwDMoRagafPS5o6qu1VFFu.jpg",
+                                "summary": "Anna met Yoh au courant du nouveau tournoi destiné à couronner le prochain Shaman King. Jun, la sœur de Ren, défie Yoh au combat pour remporter Amidamaru."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=2",
+                                "name": "Episode 2 - Un autre shaman",
+                                "episodeNumber": 2.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/shinDmj5J5t86XY3NHAOgZwToZW.jpg",
+                                "summary": "Yoh et Manta rencontrent le shaman Ren, qui ne montre aucune clémence face à une bande de voyous. Outré de voir Ren abuser de ses pouvoirs, Yoh le défie au combat."
+                            },
+                            {
+                                "url": "/anime/43222?s=1&ep=1",
+                                "name": "Episode 1 - Celui qui danse avec les fantômes",
+                                "episodeNumber": 1.0,
+                                "scanlator": "VOSTFR, VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/nRF20t7Foek1ufbJ6BK2yssq7oz.jpg",
+                                "summary": "Le shaman Yoh Asakura propose à son nouveau camarade de classe Manta de l'aider à faire face à un célèbre voyou grâce à l'esprit d'un légendaire samouraï."
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "/anime/43222#s1",
+                            "title": "Shaman King (2021) Saison 1",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

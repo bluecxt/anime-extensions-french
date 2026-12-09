@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.get
@@ -153,23 +154,87 @@ class FrAnime : ConfigurableSource() {
         return pagesToAnimesPage(results, page)
     }
 
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
-        val cleanUrl = anime.url.substringBefore("#").substringBefore("?")
-        val pathSegment = (baseUrl + cleanUrl).toHttpUrl().encodedPathSegments.last()
-        val animeData = findAnimeData(pathSegment)
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = refreshDetails(anime, lookupAnime(anime.url), TmdbMetadataMemo())
 
-        val searchTitle = resolveDetailsSearchTitle(animeData, anime.title)
-        val sNumFromUrl = anime.url.substringAfter("#s", "").substringBefore("|").toIntOrNull()
-        val searchQueries = buildTmdbSearchQueries(animeData, searchTitle)
-        val tmdbMetadata = fetchFirstTmdbMetadata(searchQueries, sNumFromUrl)
+    /**
+     * Applique à une fiche les métadonnées d'une entrée de catalogue déjà résolue.
+     *
+     * Séparé de [getAnimeDetails] pour que [getAnimeEpisodeUpdate] ne résolve l'entrée qu'une fois et
+     * partage ses recherches TMDB avec [getEpisodeList].
+     *
+     * @param anime fiche à mettre à jour sur place.
+     * @param lookup entrée de catalogue et chemin nettoyé de l'URL.
+     * @param tmdb mémo des recherches TMDB de la passe courante.
+     */
+    private suspend fun refreshDetails(anime: SAnime, lookup: AnimeLookup, tmdb: TmdbMetadataMemo): SAnime {
+        val searchTitle = resolveDetailsSearchTitle(lookup.animeData, anime.title)
+        val sNumFromUrl = seasonFromUrl(anime.url)
+        val searchQueries = buildTmdbSearchQueries(lookup.animeData, searchTitle)
+        val tmdbMetadata = fetchFirstTmdbMetadata(searchQueries, sNumFromUrl, tmdb)
 
-        anime.description = buildAnimeDescription(animeData, tmdbMetadata)
+        anime.description = buildAnimeDescription(lookup.animeData, tmdbMetadata)
         applyTmdbPosterAndCredits(anime, tmdbMetadata)
-        applyDetailsFetchType(anime, animeData, sNumFromUrl)
+        applyDetailsFetchType(anime, lookup.animeData, sNumFromUrl)
 
         anime.initialized = true
         return anime
     }
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * La base locale n'est résolue qu'une fois et les recherches TMDB des détails sont réutilisées
+     * par la liste d'épisodes quand elles portent sur la même saison, là où l'enchaînement
+     * [getAnimeDetails] puis [getEpisodeList] refaisait les deux travaux.
+     *
+     * Les drapeaux sont respectés strictement :
+     *  - les deux à `false` : les arguments sont renvoyés tels quels, sans toucher à la base ;
+     *  - [fetchDetails] à `false` : l'objet fourni est renvoyé intact ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val lookup = lookupAnime(anime.url)
+        val tmdb = TmdbMetadataMemo()
+        val updatedAnime = if (fetchDetails) refreshDetails(anime, lookup, tmdb) else anime
+        if (!fetchEpisodes) return SAnimeEpisodeUpdate(updatedAnime, episodes)
+
+        // La base est déjà chargée et l'entrée résolue : seule une fiche absente du catalogue échoue,
+        // exactement comme dans [getEpisodeList].
+        val animeData = lookup.animeData ?: error("Anime introuvable")
+        return SAnimeEpisodeUpdate(updatedAnime, parseEpisodes(updatedAnime, animeData, lookup.cleanUrl, tmdb))
+    }
+
+    /** Chemin nettoyé d'une URL de fiche et l'entrée de catalogue correspondante, si elle existe. */
+    private data class AnimeLookup(val cleanUrl: String, val animeData: Anime?)
+
+    /**
+     * Résout une URL de fiche en une entrée du catalogue local.
+     *
+     * La base est chargée une seule fois par instance (voir [database]) : cette résolution ne coûte
+     * qu'un parcours en mémoire, partagé par les deux moitiés d'un rafraîchissement combiné.
+     *
+     * @param url URL de la fiche, avec ou sans ancre de saison.
+     */
+    private fun lookupAnime(url: String): AnimeLookup {
+        val cleanUrl = url.substringBefore("#").substringBefore("?")
+        val pathSegment = (baseUrl + cleanUrl).toHttpUrl().encodedPathSegments.last()
+        return AnimeLookup(cleanUrl, findAnimeData(pathSegment))
+    }
+
+    /** Numéro de saison demandé par l'URL, `null` pour une fiche de hub. */
+    private fun seasonFromUrl(url: String): Int? = url.substringAfter("#s", "").substringBefore("|").toIntOrNull()
 
     private fun findAnimeData(pathSegment: String): Anime? = database.firstOrNull { it.id.toString() == pathSegment }
         ?: database.firstOrNull { titleToUrl(it.originalTitle) == pathSegment }
@@ -185,13 +250,36 @@ class FrAnime : ConfigurableSource() {
         return searchQueries
     }
 
-    private suspend fun fetchFirstTmdbMetadata(searchQueries: List<String>, sNumFromUrl: Int?): TmdbMetadata? {
+    private suspend fun fetchFirstTmdbMetadata(searchQueries: List<String>, sNumFromUrl: Int?, tmdb: TmdbMetadataMemo): TmdbMetadata? {
         var tmdbMetadata: TmdbMetadata? = null
         for (query in searchQueries.distinct()) {
-            tmdbMetadata = if (sNumFromUrl != null) fetchTmdbMetadata(query, sNumFromUrl) else fetchTmdbMetadata(query)
+            tmdbMetadata = tmdb.lookup(query, sNumFromUrl)
             if (tmdbMetadata != null) break
         }
         return tmdbMetadata
+    }
+
+    /**
+     * Mémo des recherches TMDB d'une même passe.
+     *
+     * Les détails et la liste d'épisodes cherchent souvent la même saison : retenir le résultat
+     * évite de relancer la recherche (et son repli sur un titre nettoyé) une seconde fois.
+     */
+    private inner class TmdbMetadataMemo {
+        private val entries = mutableMapOf<Pair<String, Int>, TmdbMetadata?>()
+
+        /**
+         * Métadonnées de [query] pour [season], ou `null` si la recherche n'a rien donné.
+         *
+         * @param query titre recherché.
+         * @param season saison demandée, `null` quand l'URL n'en désigne aucune (saison 1 par défaut).
+         */
+        suspend fun lookup(query: String, season: Int?): TmdbMetadata? {
+            // `fetchTmdbMetadata` traite une saison absente comme la saison 1 : même clé, même appel.
+            val key = query to (season ?: 1)
+            if (entries.containsKey(key)) return entries[key]
+            return fetchTmdbMetadata(key.first, key.second).also { entries[key] = it }
+        }
     }
 
     private fun buildAnimeDescription(animeData: Anime?, tmdbMetadata: TmdbMetadata?): String = buildString {
@@ -258,17 +346,33 @@ class FrAnime : ConfigurableSource() {
     }
 
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val cleanUrl = anime.url.substringBefore("#").substringBefore("?")
-        val url = (baseUrl + cleanUrl).toHttpUrl()
-        val pathSegment = url.encodedPathSegments.last()
-        val animeData = database.firstOrNull { it.id.toString() == pathSegment }
-            ?: database.firstOrNull { titleToUrl(it.originalTitle) == pathSegment } ?: error("Anime introuvable")
+        val lookup = lookupAnime(anime.url)
+        val animeData = lookup.animeData ?: error("Anime introuvable")
+        return parseEpisodes(anime, animeData, lookup.cleanUrl, TmdbMetadataMemo())
+    }
 
+    /**
+     * Construit la liste d'épisodes d'une fiche depuis une entrée de catalogue déjà résolue.
+     *
+     * Séparé de [getEpisodeList] pour que [getAnimeEpisodeUpdate] ne relise pas la base et réutilise
+     * les métadonnées TMDB des détails quand la saison demandée est la même.
+     *
+     * @param anime fiche dont on veut les épisodes.
+     * @param animeData entrée de catalogue déjà résolue.
+     * @param cleanUrl chemin de la fiche, sans ancre ni paramètres.
+     * @param tmdb mémo des recherches TMDB de la passe courante.
+     */
+    private suspend fun parseEpisodes(
+        anime: SAnime,
+        animeData: Anime,
+        cleanUrl: String,
+        tmdb: TmdbMetadataMemo,
+    ): List<SEpisode> {
         val searchTitle = animeData.title.takeIf { it.isNotBlank() } ?: animeData.originalTitle
         val isKai = isKaiAnime(searchTitle, animeData)
         val tmdbSearchTitle = searchTitle.replace(kaiRegex, " ").trim()
 
-        val sNumFromUrl = anime.url.substringAfter("#s", "").substringBefore("|").toIntOrNull()
+        val sNumFromUrl = seasonFromUrl(anime.url)
         val seasonsToProcess = selectSeasonsToProcess(animeData, sNumFromUrl)
 
         val format = animeData.format.uppercase()
@@ -292,6 +396,7 @@ class FrAnime : ConfigurableSource() {
                 isSingleEpisode = isSingleEpisode,
                 searchTitle = searchTitle,
                 cleanUrl = cleanUrl,
+                tmdb = tmdb,
             )
             globalEpisodeNumber = applyEpisodePostProcessing(
                 mappedEpisodes = mappedEpisodes,
@@ -340,11 +445,12 @@ class FrAnime : ConfigurableSource() {
         isSingleEpisode: Boolean,
         searchTitle: String,
         cleanUrl: String,
+        tmdb: TmdbMetadataMemo,
     ): List<SEpisode> {
         val tmdbSNum = season.title.replace("Saison ", "").toDoubleOrNull()?.toInt() ?: seasonNumber
         val offsets = computeSeasonOffsets(animeData, sNumFromUrl, seasonNumber, tmdbSNum)
 
-        val tmdbMetadata = if (isKai) null else fetchTmdbMetadata(tmdbSearchTitle, tmdbSNum)
+        val tmdbMetadata = if (isKai) null else tmdb.lookup(tmdbSearchTitle, tmdbSNum)
 
         val rawEpisodes = season.episodes.mapIndexedNotNull { eIndex, episode ->
             val availableLangs = mutableListOf<String>()
