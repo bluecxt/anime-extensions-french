@@ -185,13 +185,14 @@ Notre CI publie aujourd'hui `index.min.json` au format keiyoushi (`create-repo.p
 
 ### Phase 0 — Bump + `memo` + socle strict (bloquant, atomique)
 
+0. **Harnais d'abord** (repo séparé `anime-extension-tester`) : `memo` dans `TestRunner`/`SafeModelMapper` + targets v17 + profil `--strict` (cf. §4 ter), test local sur un sample v16, puis **release/tag** (le CI télécharge un release).
 1. `gradle/libs.versions.toml` : `aniyomi-lib = v17`.
 2. `gradle/build-logic/src/main/kotlin/PluginExtensionLegacy.kt:65` : `versionName = "17.$versionCode"` (ou `"$libMajor.$versionCode"`). C'est ce que lisent Animiru et Anikku quand le manifeste ne déclare pas `aniyomix.extensionLib`.
 3. Manifeste : ajouter `<meta-data android:name="aniyomix.extensionLib" android:value="17"/>` dans `core/src/main/AndroidManifest.xml` (là où vivent les placeholders `extClass`/`nsfw`), avec une valeur **entière** : Animiru lit avec `getInt`. Vérifier sur un APK réel (`aapt dump xmltree`), pas de manifeste fusionné dans ce worktree.
-4. **Socle strict dans `core.Source`** (une fois, hérité par les 21 extensions) :
-   - `override val supportsRelatedAnime: Boolean get() = false`
-   - `override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> = emptyList()`
-   - `override suspend fun getAnimeEpisodeUpdate(...)` / `getAnimeSeasonUpdate(...)` : bridge générique vers `getAnimeDetails`/`getEpisodeList`/`getSeasonList` (respect des flags), pour que les apps strictes passent par le chemin v17 même avant la migration par extension.
+4. **Socle strict dans `core.Source`** :
+   - `abstract override val supportsRelatedAnime: Boolean` (pas de défaut : chaque classe source doit **choisir**, décision (c)) ;
+   - `override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> = emptyList()` (défaut sûr) ;
+   - `override suspend fun getAnimeEpisodeUpdate(...)` / `getAnimeSeasonUpdate(...)` : bridge générique vers `getAnimeDetails`/`getEpisodeList`/`getSeasonList` (respect des flags), pour que les apps aient le chemin v17 même avant la migration par extension.
 
    Seul `supportsRelatedAnime` est **abstrait** : c'est lui qui bloquerait la compilation s'il n'était pas implémenté. Les deux `getAnime*Update` ont des défauts (`Stub!`) dans `AnimeCatalogueSource`, donc le bridge de `core` est un choix de cohérence (flags respectés, un seul passage), pas une obligation de compilation.
 5. Helper `memo` dans `core` :
@@ -300,7 +301,30 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
   - **B (celle de sb)** : vendoriser la lib dans le repo, garder `internalData`, n'ajouter que les API v17 utiles. Zéro migration `memo`, mais on possède un fork de la lib et on dépend du constructeur de compatibilité de l'app.
 - Si on reste en **A**, la recette thumbnails se transpose : le VTT voyage dans `memo` (`video.memo["thumbnails"] = …`) au lieu de `internalData`, et `getImageTile` garde son cache d'en-têtes.
 
+## 4 ter. Le harnais `anime-extension-tester` : `memo` + mode strict
 
+Le harnais n'a **pas** de notion de version de lib : il lie un seul jar d'API (`libs/anizen-source-api.jar`, celui d'AniZen 0.6.3, v17-capable). Le jar upstream v17 est un **stub** (`SAnime.create()`, `network`, `client` jettent `Stub!`) et le harnais appelle `SAnime.create()` (`SafeModelMapper.kt:56,83`) : impossible de l'utiliser tel quel. Un jar bâti sur l'API d'Animiru serait possible (son `source-api` est JVM, `create()` réel) mais lourd (`core.common`, `injekt`, `metro`, `rxjava`, `jsoup`, `nanohttpd`) et **pas plus strict** : Animiru bridge les updates en parallèle.
+
+Le mode strict se fait donc **dans les tests**, en appelant l'API v17 directement (sans passer par les bridges) :
+
+| Ajout | Ce que ça vérifie |
+|---|---|
+| target `GET_ANIME_EPISODE_UPDATE` (4 combinaisons de `fetchDetails`/`fetchEpisodes`) | bridge utilisé, flags ignorés, double fetch |
+| target `GET_RELATED` (nom v17 `getRelatedAnimeList`) | `Stub!` / `UnsupportedOperationException` avalés |
+| target `GET_VIDEO_THUMBNAILS` | tuiles hors bornes, images non fetchables |
+| contrat `memoOnly` | hoster/vidéo avec `memo` vide ou `internalData` non vide → échec |
+| contrat `noStub` | toute exception `Stub!`/`UnsupportedOperationException` sur une méthode v17 = **échec**, plus « résultat vide toléré » |
+| contrat `relatedConsistency` | `supportsRelatedAnime = false` ⇒ liste vide ; `true` ⇒ non vide |
+| contrat `thumbnailsValid` | `TileInfo` dans les bornes de l'image, URL du sprite = 200 |
+| profil `--strict` | active tout ça ; sans le flag, comportement tolérant actuel |
+
+Prérequis d'exécution :
+
+- `TestRunner`/`SafeModelMapper` construisent et lisent `memo` (aujourd'hui `internalData`, `TestRunner.kt:257/346/496`, `SafeModelMapper.kt:97`).
+- Le CI du dépôt d'extensions ne compile pas le harnais : il télécharge **un release** de `bluecxt/anime-extension-tester` (`.github/workflows/extension-tests.yml`). Modifier le clone local ne suffit donc pas : il faut **taguer un release**.
+- À noter : la strictness *de compilation* (`memo` en `ERROR`, `supportsRelatedAnime` abstrait) est déjà vérifiée par le build ; le mode strict vérifie la strictness *runtime* (comportement, pas signature).
+
+## 5. Chiffrage
 
 | Poste | Charge |
 |---|---|
@@ -310,6 +334,7 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 | Phase 3 — animés liés | **2–4 j** |
 | Phase 4 — statuts + `memo` | **1 j** |
 | Phase 5 — index protobuf | **1–2 j** |
+| dont harnais (repo séparé, à releaser) | ~1 j, inclus dans la phase 0 |
 | Tests/samples (+25 %) | inclus ci-dessus, prévoir des retouches par extension |
 | **Sous-total sans torrent** | **~15–22 j** (≈ 3–4,5 semaines) |
 | Phase 6 — torrent (`HttpServer` + utils) | **8–13 j** |
@@ -338,7 +363,7 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 - [ ] `supportsRelatedAnime` + `getRelatedAnimeList`
 - [ ] Statuts `UPCOMING`/`ON_HIATUS`/`CANCELLED` mappés
 - [ ] `index.pb` publié + validé dans AniZen
-- [ ] Mise à jour du harnais : `memo` dans `TestRunner`/`SafeModelMapper` + targets v17 (`GET_RELATED`, `GET_ANIME_EPISODE_UPDATE`)
+- [ ] Harnais : `memo` dans `TestRunner`/`SafeModelMapper`, targets v17 (`GET_RELATED`, `GET_ANIME_EPISODE_UPDATE`, `GET_VIDEO_THUMBNAILS`), contrats `memoOnly`/`noStub`/`relatedConsistency`/`thumbnailsValid`, profil `--strict`, **release/tag**
 - [ ] Validation sur **Animiru** (strict) et AniZen : install, popular/search/details/episodes/hosters/vidéos
 - [ ] Merge sur `dev` **seulement** quand Anikku supporte v17
 
@@ -416,7 +441,7 @@ Animiru (`data/.../extension/service/ExtensionStoreService.kt`) :
 
 ### Point harnais (à faire avec la phase 0)
 
-`anime-extension-tester` construit `Hoster(hosterName, internalData)` (`TestRunner.kt:257` et `:346`) et lit `internalData` (`:496`). Dès que les sources liront `memo`, les tests `GET_VIDEO_LIST` renverront une liste vide : il faut y construire `memo = payload.toMemo()` et lire `memo` à la sérialisation du snapshot.
+`anime-extension-tester` construit `Hoster(hosterName, internalData)` (`TestRunner.kt:257` et `:346`) et lit `internalData` (`:496`). Dès que les sources liront `memo`, les tests `GET_VIDEO_LIST` renverront une liste vide : il faut y construire `memo = payload.toMemo()` et lire `memo` à la sérialisation du snapshot. C'est aussi l'occasion d'ajouter le profil `--strict` décrit au §4 ter (targets v17 + contrats `memoOnly`/`noStub`/`relatedConsistency`/`thumbnailsValid`), puis de **releaser** le harnais puisque le CI télécharge un release.
 
 ## 10. Audit adversarial (09/12) — résultats et points ouverts
 
