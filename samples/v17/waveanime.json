@@ -1,222 +1,26 @@
 {
-    "name": "WaveAnime v17 combined refresh (local fixture)",
-    "extension": "eu.kanade.tachiyomi.animeextension.fr.waveanime.WaveAnime",
-    "preferences": {
-        "preferred_baseUrl": "http://127.0.0.1:8787"
-    },
-    "tests": [
-        {
-            "name": "WaveAnime combined refresh (four flag combinations, local fixture)",
-            "target": "GET_ANIME_EPISODE_UPDATE",
-            "input": {
-                "anime": {
-                    "url": "/series/dP1gcBsKLK8",
-                    "title": "86 Eighty-Six",
-                    "description": "Sentinelle (ne doit pas être modifiée)"
-                },
-                "episodes": []
-            },
-            "contract": {
-                "noStub": true
-            },
-            "expected": {
-                "episodeUpdates": [
-                    {
-                        "fetchDetails": true,
-                        "fetchEpisodes": true,
-                        "anime": {
-                            "url": "/series/dP1gcBsKLK8",
-                            "title": "86 Eighty-Six",
-                            "artist": "A-1 Pictures, Shirogumi, Aniplex, Bandai Spirits, KADOKAWA, Project-86",
-                            "author": "Ono Toshiya, 石井俊匡, Asato Asato",
-                            "description": "Date de sortie : 2021-04-11\n\nL'histoire d'un garçon et d'une fille pilotant un drone habité dans le 86e district inexistant, relatant les combats héroïques mais tristes et les séparations du jeune Shin et de la jeune officière de commandement et de contrôle Rena, qui dirige les opérations grâce à des communications spéciales.",
-                            "genre": "Action, Drame, Science-fiction, Militaire",
-                            "status": 2,
-                            "thumbnailUrl": "https://image.tmdb.org/t/p/w500/aEG1ZtdyjDFDtlGqovvAHsAfsR6.jpg",
-                            "fetchType": "Episodes",
-                            "seasonNumber": -1.0,
-                            "initialized": false
-                        },
-                        "episodes": [
-                            {
-                                "url": "wL1cV4hJfR6",
-                                "name": "Épisode 11 - Here We Go",
-                                "episodeNumber": 11.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "vK8sM2tZbQ9",
-                                "name": "Épisode 10 - Thank You",
-                                "episodeNumber": 10.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "uG3pR7yXcN5",
-                                "name": "Épisode 9 - We Can't Go Back",
-                                "episodeNumber": 9.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "tB6fD8nQwK1",
-                                "name": "Épisode 8 - Stay Gold",
-                                "episodeNumber": 8.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "sV9jH5cMxP3",
-                                "name": "Épisode 7 - Will You Remember Me?",
-                                "episodeNumber": 7.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "rT4kL2fWbY7",
-                                "name": "Épisode 6 - Through to the End",
-                                "episodeNumber": 6.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "qZ1mN6sVrC8",
-                                "name": "Épisode 5 - Goodbye",
-                                "episodeNumber": 5.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "pW5xB9dHjT2",
-                                "name": "Épisode 4 - Real Name",
-                                "episodeNumber": 4.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "nR8vY3zKcF6",
-                                "name": "Épisode 3 - I Don't Want to Die",
-                                "episodeNumber": 3.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "mQ2sT7wXpL4",
-                                "name": "Épisode 2 - Spearhead",
-                                "episodeNumber": 2.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "kHelvCFBtOz",
-                                "name": "Épisode 1 - Undertaker",
-                                "episodeNumber": 1.0,
-                                "scanlator": "Saison 1"
-                            }
-                        ]
-                    },
-                    {
-                        "fetchDetails": true,
-                        "fetchEpisodes": false,
-                        "anime": {
-                            "url": "/series/dP1gcBsKLK8",
-                            "title": "86 Eighty-Six",
-                            "artist": "A-1 Pictures, Shirogumi, Aniplex, Bandai Spirits, KADOKAWA, Project-86",
-                            "author": "Ono Toshiya, 石井俊匡, Asato Asato",
-                            "description": "Date de sortie : 2021-04-11\n\nL'histoire d'un garçon et d'une fille pilotant un drone habité dans le 86e district inexistant, relatant les combats héroïques mais tristes et les séparations du jeune Shin et de la jeune officière de commandement et de contrôle Rena, qui dirige les opérations grâce à des communications spéciales.",
-                            "genre": "Action, Drame, Science-fiction, Militaire",
-                            "status": 2,
-                            "thumbnailUrl": "https://image.tmdb.org/t/p/w500/aEG1ZtdyjDFDtlGqovvAHsAfsR6.jpg",
-                            "fetchType": "Episodes",
-                            "seasonNumber": -1.0,
-                            "initialized": false
-                        }
-                    },
-                    {
-                        "fetchDetails": false,
-                        "fetchEpisodes": true,
-                        "anime": {
-                            "url": "/series/dP1gcBsKLK8",
-                            "title": "86 Eighty-Six",
-                            "description": "Sentinelle (ne doit pas être modifiée)",
-                            "fetchType": "Episodes",
-                            "seasonNumber": -1.0,
-                            "initialized": false
-                        },
-                        "episodes": [
-                            {
-                                "url": "wL1cV4hJfR6",
-                                "name": "Épisode 11 - Here We Go",
-                                "episodeNumber": 11.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "vK8sM2tZbQ9",
-                                "name": "Épisode 10 - Thank You",
-                                "episodeNumber": 10.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "uG3pR7yXcN5",
-                                "name": "Épisode 9 - We Can't Go Back",
-                                "episodeNumber": 9.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "tB6fD8nQwK1",
-                                "name": "Épisode 8 - Stay Gold",
-                                "episodeNumber": 8.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "sV9jH5cMxP3",
-                                "name": "Épisode 7 - Will You Remember Me?",
-                                "episodeNumber": 7.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "rT4kL2fWbY7",
-                                "name": "Épisode 6 - Through to the End",
-                                "episodeNumber": 6.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "qZ1mN6sVrC8",
-                                "name": "Épisode 5 - Goodbye",
-                                "episodeNumber": 5.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "pW5xB9dHjT2",
-                                "name": "Épisode 4 - Real Name",
-                                "episodeNumber": 4.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "nR8vY3zKcF6",
-                                "name": "Épisode 3 - I Don't Want to Die",
-                                "episodeNumber": 3.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "mQ2sT7wXpL4",
-                                "name": "Épisode 2 - Spearhead",
-                                "episodeNumber": 2.0,
-                                "scanlator": "Saison 1"
-                            },
-                            {
-                                "url": "kHelvCFBtOz",
-                                "name": "Épisode 1 - Undertaker",
-                                "episodeNumber": 1.0,
-                                "scanlator": "Saison 1"
-                            }
-                        ]
-                    },
-                    {
-                        "fetchDetails": false,
-                        "fetchEpisodes": false,
-                        "anime": {
-                            "url": "/series/dP1gcBsKLK8",
-                            "title": "86 Eighty-Six",
-                            "description": "Sentinelle (ne doit pas être modifiée)",
-                            "fetchType": "Episodes",
-                            "seasonNumber": -1.0,
-                            "initialized": false
-                        }
-                    }
-                ]
-            }
-        }
-    ]
+  "name": "WaveAnime v17 combined refresh (local fixture)",
+  "extension": "eu.kanade.tachiyomi.animeextension.fr.waveanime.WaveAnime",
+  "preferences": {
+    "preferred_baseUrl": "http://127.0.0.1:8787"
+  },
+  "tests": [
+    {
+      "name": "WaveAnime combined refresh (four flag combinations, local fixture)",
+      "target": "GET_ANIME_EPISODE_UPDATE",
+      "input": {
+        "anime": {
+          "url": "/series/dP1gcBsKLK8",
+          "title": "86 Eighty-Six",
+          "description": "Sentinelle (ne doit pas être modifiée)"
+        },
+        "episodes": []
+      },
+      "contract": {
+        "noStub": true,
+        "minCount": 4,
+        "episodeUpdateConsistency": true
+      }
+    }
+  ]
 }

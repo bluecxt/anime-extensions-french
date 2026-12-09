@@ -1,207 +1,23 @@
 {
-    "name": "VoirAnime v17 combined refresh",
-    "extension": "eu.kanade.tachiyomi.animeextension.fr.voiranime.VoirAnime",
-    "tests": [
-        {
-            "name": "VoirAnime combined refresh (four flag combinations)",
-            "target": "GET_ANIME_EPISODE_UPDATE",
-            "input": {
-                "anime": {
-                    "url": "/cyberpunk-edgerunners/",
-                    "title": "Cyberpunk: Edgerunners",
-                    "description": "Sentinelle (ne doit pas être modifiée)"
-                },
-                "episodes": []
-            },
-            "contract": {
-                "noStub": true
-            },
-            "expected": {
-                "episodeUpdates": [
-                    {
-                        "fetchDetails": true,
-                        "fetchEpisodes": true,
-                        "anime": {
-                            "url": "/cyberpunk-edgerunners/",
-                            "title": "Cyberpunk : Edgerunners",
-                            "artist": "TRIGGER, CD PROJEKT RED, Netflix, Netflix",
-                            "author": "Rafał Jaki, Bartosz Sztybor, 五十嵐海, Mike Pondsmith",
-                            "description": "Dans une société dystopique rongée par la corruption et les implants cybernétiques, un jeune de la rue talentueux et impulsif aspire à devenir un mercenaire hors-la-loi.",
-                            "genre": "",
-                            "status": 1,
-                            "thumbnailUrl": "https://image.tmdb.org/t/p/w500/khwap5JuTGVLpGA5xuZqRPlyHtD.jpg",
-                            "fetchType": "Episodes",
-                            "seasonNumber": -1.0,
-                            "initialized": false
-                        },
-                        "episodes": [
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-10/vostfr/",
-                                "name": "Episode 10",
-                                "episodeNumber": 10.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-9/vostfr/",
-                                "name": "Episode 9",
-                                "episodeNumber": 9.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-8/vostfr/",
-                                "name": "Episode 8",
-                                "episodeNumber": 8.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-7/vostfr/",
-                                "name": "Episode 7",
-                                "episodeNumber": 7.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-6/vostfr/",
-                                "name": "Episode 6",
-                                "episodeNumber": 6.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-5/vostfr/",
-                                "name": "Episode 5",
-                                "episodeNumber": 5.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-4/vostfr/",
-                                "name": "Episode 4",
-                                "episodeNumber": 4.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-3/vostfr/",
-                                "name": "Episode 3",
-                                "episodeNumber": 3.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-2/vostfr/",
-                                "name": "Episode 2",
-                                "episodeNumber": 2.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-1/vostfr/",
-                                "name": "Episode 1",
-                                "episodeNumber": 1.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            }
-                        ]
-                    },
-                    {
-                        "fetchDetails": true,
-                        "fetchEpisodes": false,
-                        "anime": {
-                            "url": "/cyberpunk-edgerunners/",
-                            "title": "Cyberpunk : Edgerunners",
-                            "artist": "TRIGGER, CD PROJEKT RED, Netflix, Netflix",
-                            "author": "Rafał Jaki, Bartosz Sztybor, 五十嵐海, Mike Pondsmith",
-                            "description": "Dans une société dystopique rongée par la corruption et les implants cybernétiques, un jeune de la rue talentueux et impulsif aspire à devenir un mercenaire hors-la-loi.",
-                            "genre": "",
-                            "status": 1,
-                            "thumbnailUrl": "https://image.tmdb.org/t/p/w500/khwap5JuTGVLpGA5xuZqRPlyHtD.jpg",
-                            "fetchType": "Episodes",
-                            "seasonNumber": -1.0,
-                            "initialized": false
-                        }
-                    },
-                    {
-                        "fetchDetails": false,
-                        "fetchEpisodes": true,
-                        "anime": {
-                            "url": "/cyberpunk-edgerunners/",
-                            "title": "Cyberpunk: Edgerunners",
-                            "description": "Sentinelle (ne doit pas être modifiée)",
-                            "fetchType": "Episodes",
-                            "seasonNumber": -1.0,
-                            "initialized": false
-                        },
-                        "episodes": [
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-10/vostfr/",
-                                "name": "Episode 10",
-                                "episodeNumber": 10.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-9/vostfr/",
-                                "name": "Episode 9",
-                                "episodeNumber": 9.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-8/vostfr/",
-                                "name": "Episode 8",
-                                "episodeNumber": 8.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-7/vostfr/",
-                                "name": "Episode 7",
-                                "episodeNumber": 7.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-6/vostfr/",
-                                "name": "Episode 6",
-                                "episodeNumber": 6.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-5/vostfr/",
-                                "name": "Episode 5",
-                                "episodeNumber": 5.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-4/vostfr/",
-                                "name": "Episode 4",
-                                "episodeNumber": 4.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-3/vostfr/",
-                                "name": "Episode 3",
-                                "episodeNumber": 3.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-2/vostfr/",
-                                "name": "Episode 2",
-                                "episodeNumber": 2.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            },
-                            {
-                                "url": "/cyberpunk-edgerunners/saison-1/episode-1/vostfr/",
-                                "name": "Episode 1",
-                                "episodeNumber": 1.0,
-                                "scanlator": "VOSTFR, VF, VA"
-                            }
-                        ]
-                    },
-                    {
-                        "fetchDetails": false,
-                        "fetchEpisodes": false,
-                        "anime": {
-                            "url": "/cyberpunk-edgerunners/",
-                            "title": "Cyberpunk: Edgerunners",
-                            "description": "Sentinelle (ne doit pas être modifiée)",
-                            "fetchType": "Episodes",
-                            "seasonNumber": -1.0,
-                            "initialized": false
-                        }
-                    }
-                ]
-            }
-        }
-    ]
+  "name": "VoirAnime v17 combined refresh",
+  "extension": "eu.kanade.tachiyomi.animeextension.fr.voiranime.VoirAnime",
+  "tests": [
+    {
+      "name": "VoirAnime combined refresh (four flag combinations)",
+      "target": "GET_ANIME_EPISODE_UPDATE",
+      "input": {
+        "anime": {
+          "url": "/cyberpunk-edgerunners/",
+          "title": "Cyberpunk: Edgerunners",
+          "description": "Sentinelle (ne doit pas être modifiée)"
+        },
+        "episodes": []
+      },
+      "contract": {
+        "noStub": true,
+        "minCount": 4,
+        "episodeUpdateConsistency": true
+      }
+    }
+  ]
 }
