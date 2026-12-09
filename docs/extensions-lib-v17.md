@@ -486,3 +486,124 @@ Points confirmés par l'audit et intégrés aux phases :
 - **Gate de release** : `build_push_dev.yml` publie à chaque push sur `dev`. Au premier merge, Anikku (12→16) **rejette** l'extension (filtre via `versionName`) et les Animiru/Aniyomi antérieurs à v17 aussi ; il n'y a **pas de repli v16**. Conditions à écrire noir sur blanc avant merge : version minimale Animiru, version minimale Aniyomi (archivé, accepte 17), et communication aux utilisateurs Anikku.
 
 Estimés révisés après audit : phase 0 **3–5 j** (harnais + fixtures + 23 classes), total hors torrent **15–22 j**.
+
+## 11. État d'implémentation (09/12/2026, soir)
+
+La phase 0, les phases 2 à 6, et l'outillage du store v2 sont dans la branche
+`feature/extensions-lib-v17`. La phase 7 (torrent) n'est **pas** faite, pour la
+raison expliquée plus bas.
+
+### 11.1 Ce qui est en place
+
+| Phase | État | Commit(s) |
+|---|---|---|
+| Harnais `memo` + `--strict` | **fait**, release `v0.1.1` | `3c7f82a`, `f2f89be` (dépôt `anime-extension-tester`) |
+| 0 — bump + build-logic + metadata | **fait** | `9869890a` |
+| 0 — socle strict `core.Source` | **fait** | `9869890a` |
+| 0 — payloads `internalData` → `memo` | **fait** (17 fichiers) | `9869890a` |
+| 1 — API combinée | **partiel** : anime-sama ; bridge générique ailleurs | `04438d2e` |
+| 2 — anime-sama « à venir / 0 épisode » | **fait** | `63085ac1` |
+| 3 — animés liés | **fait** sur anime-sama, `false` ailleurs | `78f9d02e` |
+| 4 — statuts `UPCOMING`/`ON_HIATUS`/`CANCELLED` | **fait** | `f95b04b5` |
+| 5 — store v2 protobuf | **fait** (`index.pb` + `index.v2.json`) | `06754b07`…`3365c9f6` |
+| 6 — thumbnails de seeking | **fait** (brique + 7 extracteurs) | `d9541273` |
+| 7 — torrent | **non fait** (cf. 11.4) | — |
+
+### 11.2 Ce qui a été vérifié, et comment
+
+- **Metadata lue par les apps** : `aapt2 dump xmltree` sur l'APK `animesama`
+  construit → `versionName="17.70"` et `aniyomix.extensionLib` avec
+  `android:value=17` (entier, pas `"17"`), donc `getInt` d'Animiru fonctionne.
+- **`memo` de bout en bout** : `GET_HOSTER_LIST` puis `GET_VIDEO_LIST` en
+  direct sur anime-sama ; le hoster revient avec son `LinkSet` en `memo`, les
+  vidéos Uqload avec
+  `{"thumbnails":{"vttUrl":"…_sli.vtt"}}`. Contrat `memoOnly` actif : plus un
+  seul `internalData` non vide.
+- **API combinée** : les quatre combinaisons de drapeaux sur
+  `GET_ANIME_EPISODE_UPDATE` donnent exactement ce qui est demandé
+  (`true/true` → 25 épisodes, `true/false` → 0, `false/true` → 25,
+  `false/false` → 0) et les objets sont recréés à chaque combinaison par le
+  harnais, sinon une source qui mute `SAnime` fausse la mesure suivante.
+- **Relations** : `GET_RELATED` sur `/catalogue/amanchu` renvoie 2 groupes
+  non vides (« Saisons », « Œuvres similaires ») ; sur une fiche mono-saison,
+  seul le groupe catalogue.
+- **Thumbnails** : `GET_VIDEO_THUMBNAILS` sur une vidéo Uqload réelle →
+  **25 tuiles de 200×112** sur une planche `…_z.jpg` joignable ; contrat
+  `thumbnailsValid` (bornes, monotonie, sprite en 200) vert.
+- **Parseur** : 18 tests unitaires dans `core` (`:core:testDebugUnitTest`,
+  `VideoThumbnailsTest` + `StatusMappingTest`), dont la stabilité des valeurs
+  numériques des statuts v17.
+- **Store v2** : `index_pb.py --self-test` (wire format, aller-retour,
+  déterminisme, cohérence `.pb` ↔ `.v2.json` ↔ `index.min.json`) et
+  `--check` sur les 20 extensions du dépôt ; le `.pb` commence par `0x0a`,
+  donc Animiru sniffe bien « protobuf ».
+
+### 11.3 Décisions prises pendant l'implémentation
+
+- **`index.v2.json`, pas `index.json`** : `repo/index.json` est l'alias
+  historique de `index.min.json` et le workflow de publication continue de le
+  recopier (`cp repo/index.min.json repo/index.json`). Nommer le jumeau v2
+  `index.json` aurait fait écraser le jumeau juste après sa génération.
+- **`internalData` n'est un `ERROR` qu'en lecture.** Le compilateur refuse
+  `video.internalData` mais **accepte** `Video(internalData = …)` : c'est le
+  contrat runtime `memoOnly` du harnais, pas le compilateur, qui garantit la
+  fin de la migration. À retenir pour toute revue de code.
+- **API combinée non implémentée partout** : le bridge de `core.Source`
+  respecte déjà les drapeaux, et l'expérience de `sb-extensions-source` (0
+  source surclassée) montre que l'app s'en accommode. Seule anime-sama gagne
+  vraiment quelque chose (une lecture de hub au lieu de deux), donc seule
+  anime-sama surcharge.
+- **Pas de `memo` sur `SAnime`/`SEpisode`** : `SAnime.memo` n'est pas persisté
+  par AniZen, une logique inter-sessions dessus serait un piège. Le `memo` de
+  `Hoster`/`Video` est éphémère par nature (reconstruit à chaque appel).
+- **« À venir » dans le mapping partagé** : `String.parseStatus()` mappe
+  désormais `à venir`/`planned`/`upcoming` vers `UPCOMING`, et TMDB `Planned` /
+  `Canceled` vers `UPCOMING` / `CANCELLED`. Conséquence connue : une fiche dont
+  le site dit « À venir » **et** qui publie déjà des épisodes (cas Fool Night)
+  remonte `status = 7` avec ses 12 épisodes ; la liste d'épisodes n'est jamais
+  vidée pour autant (garde du §11.4). Le libellé du site est pris au mot.
+- **Thumbnails : détection mutualisée, pas 33 implémentations**. La piste HLS
+  est détectée dans `PlaylistUtils.extractFromHls` (donc pour tous les hosts
+  HLS d'un coup) et la piste JWPlayer dans les 7 extracteurs qui dépackent un
+  script. Vidmoly ne publie pas de piste image (revérifié : master sans
+  `#EXT-X-IMAGE-STREAM-INF`) ; Uqload oui.
+
+### 11.4 Phase 7 (torrent) : pourquoi elle n'est pas faite
+
+`TorrentUtils.getTorrentInfo`, `TorrentFile.toMagnetURI` et
+`TorrentInfo.setTrackers` sont des **stubs `Stub!` dans la lib v17** : leur
+implémentation est côté application (comme `ExtensionManager` ou `network`), et
+l'APK d'extension se lie aux classes de l'app au runtime. Conséquences :
+
+- le harnais ne peut pas les exercer (il n'a pas d'implémentation à offrir), et
+  un `createHttpServer()` ne se valide pas sans une app qui démarre le serveur
+  et un client qui lit le flux ;
+- écrire `TorrentUtils`/`HttpServer` « à l'aveugle » dans cette branche
+  produirait du code non testé sur le chemin le plus fragile du projet
+  (streaming par segments, `PLACEHOLDER_URL`, cycle de vie du serveur).
+
+La phase reste donc à faire **avec un test sur appareil** (AniZen 0.6.3 ou
+Animiru installé, un épisode torrentio lu de bout en bout), ce qui est une
+session de travail à part entière et pas une fin de branche.
+
+### 11.5 Reste à faire avant merge
+
+1. **Gate Anikku** : Anikku accepte 12→16, donc il rejettera nos extensions
+   `17.*` sans repli v16. Décider : attendre Anikku v17, ou publier un canal
+   séparé.
+2. **Validation sur appareil** : Animiru (strict) et AniZen 0.6.3 — affichage
+   des relations, refresh bibliothèque, seek avec vignettes, `memo` des
+   hosters.
+3. **`index_v2`** : à ne publier qu'après validation du `.pb` sur un build
+   Animiru réel (§8.1) — ce n'est pas un repli.
+4. **Samples** : les 12 entrées `input.hoster` sont passées de `internalData`
+   au `memo` de leur module, et `samples/french/animesama.json` de
+   `FETCH_RELATED` à `GET_RELATED`. Aucun snapshot n'a été régénéré : la suite
+   complète donne **117/139**. Les 22 échecs sont environnementaux et
+   préexistants, sauf à revérifier en CI où le proxy FlareSolverr tourne —
+   `wiflix` (le domaine `flemmix.uno` redirige ailleurs, 5 tests),
+   `dessinanime` (Cloudflare Turnstile, 7 tests), `papadustream` (recherche
+   vide) et `movix` (FStream ne renvoie plus de lien) ; le reste est de la
+   dérive de contenu sur les snapshots.
+5. **Phase 1 étendue** (optionnelle) et **phase 7** (torrent) si le besoin se
+   confirme.
