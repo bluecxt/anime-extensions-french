@@ -273,9 +273,11 @@ Objectif : `getVideoThumbnails`/`getImageTile` généralisés à un maximum de n
 
 **Chiffrage** : brique + transport + tests **0,5–1 j** ; audit des 33 (≈ 2 h) ; implémentation des hosts qui publient une planche **1–3 j** selon le nombre (Uqload déjà validé).
 
-### Phase 7 — Torrent (`HttpServer` + `torrentutils`, **hors branche pour l'instant**)
+### Phase 7 — Torrent (`HttpServer` + `torrentutils`, **dans cette branche**)
 
-- `HttpServer` (NanoHTTPD `compileOnly` → dépendance à ajouter) + `TorrentUtils`/`TorrentFile`/`TorrentInfo` pour `torrentio`/`torrentioanime`, 8–13 j, à traiter dans une branche dédiée.
+- `HttpServer` (NanoHTTPD est `compileOnly` dans la lib → ajouter la dépendance au classpath) + `TorrentUtils`/`TorrentFile`/`TorrentInfo` pour `torrentio`/`torrentioanime`, 8–13 j.
+- Ordre proposé : d'abord `TorrentUtils` (lecture des métadonnées magnet/fichiers) sur les 2 modules, puis `createHttpServer()` pour servir les segments, puis tests de lecture.
+- Points d'attention : le serveur doit rester sans état partagé avec la source (plusieurs instances possibles), `PLACEHOLDER_URL` dans les URLs vidéo, et vérifier le comportement dans Animiru/AniZen (les deux savent démarrer le serveur).
 
 ---
 
@@ -355,8 +357,8 @@ Prérequis d'exécution :
 | Phase 6 — thumbnails (brique + N extracteurs) | **2–4 j** |
 | Tests/samples (+25 %) | inclus ci-dessus, prévoir des retouches par extension |
 | **Sous-total thumbnails compris, hors torrent** | **~17–26 j** (≈ 3,5–5 semaines) |
-| Phase 7 — torrent (`HttpServer` + utils, hors branche) | **8–13 j** |
-| **Total avec torrent** | **~25–39 j** (≈ 5–8 semaines) |
+| Phase 7 — torrent (`HttpServer` + utils, dans la branche) | **8–13 j** |
+| **Total (thumbnails + torrent dans cette branche)** | **~25–39 j** (≈ 5–8 semaines) |
 
 ## 6. Risques et garde-fous
 
@@ -385,6 +387,8 @@ Prérequis d'exécution :
 - [ ] Thumbnails : `ExtractedSource.thumbnails` → `Video.memo`, `getVideoThumbnails`/`getImageTile` génériques dans `core.Source`
 - [ ] Thumbnails : 33 extracteurs audités, hint branché sur ceux qui publient une planche, test `GET_VIDEO_THUMBNAILS` dans les samples concernés
 - [ ] Harnais : `memo` dans `TestRunner`/`SafeModelMapper`, targets v17 (`GET_RELATED`, `GET_ANIME_EPISODE_UPDATE`, `GET_VIDEO_THUMBNAILS`), contrats `memoOnly`/`noStub`/`relatedConsistency`/`thumbnailsValid`, profil `--strict`, **release/tag**
+- [ ] Torrent : dépendance `nanohttpd` (compileOnly dans la lib) + `TorrentUtils`/`TorrentFile`/`TorrentInfo` sur `torrentio`/`torrentioanime`
+- [ ] Torrent : `createHttpServer()` sans état partagé + `PLACEHOLDER_URL` dans les URLs + test de lecture réel
 - [ ] Validation sur **Animiru** (strict) et AniZen : install, popular/search/details/episodes/hosters/vidéos
 - [ ] Merge sur `dev` **seulement** quand Anikku supporte v17
 
@@ -396,7 +400,7 @@ Prérequis d'exécution :
 - ~~Gzip de l'index~~ : à trancher avec le store v2 (Animiru décompresse le gzip avant de sniffer le format, donc les deux marchent).
 - ~~`supportsRelatedAnime`/`getRelatedAnimeList`~~ : **tranché → (c)** : `supportsRelatedAnime` **abstrait** dans `core.Source` (une ligne explicite par extension, vérifiée par le compilateur), `getRelatedAnimeList` avec défaut `emptyList()` dans `core.Source`.
 - Animés liés : inclure un groupe « Saisons » pour anime-sama, ou seulement le bloc « Voir aussi » du site ?
-- ~~Torrent~~ : **tranché → hors branche** (branche dédiée, 8–13 j).
+- ~~Torrent~~ : **tranché → dans cette branche** (phase 7, 8–13 j).
 - Thumbnails : **dans cette branche**, un maximum d'extracteurs (phase 6).
 
 ### 8.1 Le store v2 d'Animiru (format exact, vérifié dans son code)
