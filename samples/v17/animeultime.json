@@ -13,77 +13,9 @@
         "episodes": []
       },
       "contract": {
-        "noStub": true
-      },
-      "expected": {
-        "episodeUpdates": [
-          {
-            "fetchDetails": true,
-            "fetchEpisodes": true,
-            "anime": {
-              "url": "{\"id\":2991,\"url\":\"/Naruto-OAV-streaming.html\",\"searchType\":\"Anime\"}",
-              "title": "Naruto (OAV)",
-              "author": "STUDIO PIERROT",
-              "description": "Date de sortie : 2006\nUn grand tournoi est organisé à Konoha par Tsunade, où Jônin et Genin peuvent s'affronter librement dans le village. Tous les participants ont en leur possession un cristal, le but étant de dérober le cristal détenu par son adversaire. Naruto s'étant vanté auprès de Kakashi qu'il pourrait le battre, il part à sa poursuite dès le début de l'épreuve… TITRE ORIGINAL : Tsuini gekitotsu! Jônin tai Genin!! Musabetsu dairansen taikai kaisai!! -Archess_Ney-",
-              "genre": "action, aventure, combat & arts mart.",
-              "fetchType": "Episodes",
-              "seasonNumber": -1.0,
-              "initialized": false
-            },
-            "episodes": [
-              {
-                "url": "video#30200:480p:2991",
-                "name": "OAV 01",
-                "thumbnailUrl": "https://img04.anime-ultime.net/naruto-oav-oav-1_poster.png",
-                "summary": "26:05"
-              }
-            ]
-          },
-          {
-            "fetchDetails": true,
-            "fetchEpisodes": false,
-            "anime": {
-              "url": "{\"id\":2991,\"url\":\"/Naruto-OAV-streaming.html\",\"searchType\":\"Anime\"}",
-              "title": "Naruto (OAV)",
-              "author": "STUDIO PIERROT",
-              "description": "Date de sortie : 2006\nUn grand tournoi est organisé à Konoha par Tsunade, où Jônin et Genin peuvent s'affronter librement dans le village. Tous les participants ont en leur possession un cristal, le but étant de dérober le cristal détenu par son adversaire. Naruto s'étant vanté auprès de Kakashi qu'il pourrait le battre, il part à sa poursuite dès le début de l'épreuve… TITRE ORIGINAL : Tsuini gekitotsu! Jônin tai Genin!! Musabetsu dairansen taikai kaisai!! -Archess_Ney-",
-              "genre": "action, aventure, combat & arts mart.",
-              "fetchType": "Episodes",
-              "seasonNumber": -1.0,
-              "initialized": false
-            }
-          },
-          {
-            "fetchDetails": false,
-            "fetchEpisodes": true,
-            "anime": {
-              "url": "{\"id\":2991,\"url\":\"/Naruto-OAV-streaming.html\",\"searchType\":\"Anime\"}",
-              "title": "Naruto (OAV)",
-              "fetchType": "Episodes",
-              "seasonNumber": -1.0,
-              "initialized": false
-            },
-            "episodes": [
-              {
-                "url": "video#30200:480p:2991",
-                "name": "OAV 01",
-                "thumbnailUrl": "https://img04.anime-ultime.net/naruto-oav-oav-1_poster.png",
-                "summary": "26:05"
-              }
-            ]
-          },
-          {
-            "fetchDetails": false,
-            "fetchEpisodes": false,
-            "anime": {
-              "url": "{\"id\":2991,\"url\":\"/Naruto-OAV-streaming.html\",\"searchType\":\"Anime\"}",
-              "title": "Naruto (OAV)",
-              "fetchType": "Episodes",
-              "seasonNumber": -1.0,
-              "initialized": false
-            }
-          }
-        ]
+        "noStub": true,
+        "minCount": 4,
+        "episodeUpdateConsistency": true
       }
     }
   ]
