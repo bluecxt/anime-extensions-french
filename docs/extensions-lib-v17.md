@@ -9,13 +9,25 @@
 ## 1. Contexte et règles du jeu
 
 - Dépendance actuelle : `com.github.aniyomiorg:extensions-lib:v16` (`gradle/libs.versions.toml:36`).
-- Cible : `v17`.
-- Trois consommateurs à garder en tête :
-  - **AniZen ≥ 0.6.3** : sa `source-api` implémente déjà v17 (`memo`, `AnimeRelation`, `ThumbnailInfo`, `HttpServer`, `getVideoThumbnails`, `index.pb`).
-  - **Anikku** : ne supporte pas encore v17 → **gate de release**. Une extension compilée en v17 installée sur une app < v17 lève `NoSuchMethodError` (ex. `memo`) ou `AbstractMethodError`.
-  - Les anciennes apps : idem.
-- **Règle** : ne rien merger sur `dev`/`main` tant qu'Anikku n'a pas le support v17. La branche reste expérimentale, `dev` reste en v16.
-- Le bump est **atomique** : dès que `aniyomi-lib = v17`, `internalData` devient une erreur de compilation (`DeprecationLevel.ERROR`) sur ~67 sites. Impossible de bumper sans migrer.
+- Cible : **100 % v17 strict**, pas la version « à moitié » de `sb-extensions-source` (§4 bis).
+- Décision : on reste sur le JitPack `aniyomiorg` + migration `memo`, **option B (vendoriser la lib) écartée**.
+
+### 1.1 Matrice de compatibilité des apps (vérifiée dans leur code, 09/12/2026)
+
+| App | Version lue où | Versions acceptées | Comportement |
+|---|---|---|---|
+| **Animiru** (`animiruorg/Animiru`) | `aniyomix.extensionLib` dans le manifeste, sinon le **majeur du `versionName`** | **14, 16, 17** | **stricte** : dans sa `source-api`, `supportsRelatedAnime` et `getRelatedAnimeList` sont **abstraits** (pas de défaut qui jette) → une source qui ne les implémente pas **ne compile pas**. `getAnimeEpisodeUpdate`/`getAnimeSeasonUpdate` bridge **en parallèle** vers les méthodes dépréciées. `getVideoThumbnails`/`getImageTile`/`createHttpServer` ont des défauts sûrs (`null`). `Video`/`Hoster` gardent `internalData` + un constructeur legacy `HIDDEN`. |
+| **AniZen** (`salmanbappi/AniZen`) | idem | 14/16/17 | **souple** : stubs qui jettent, bridge vers les méthodes dépréciées, et `supportsRelatedAnime` avec un défaut qui jette (compilation possible sans implémentation). Shims de compat ext-lib 16. |
+| **Anikku** (`komikku-app/anikku`) | majeur du `versionName` | **12 → 16** | **refuse 17** (`UnsupportedLibVersion`) → gate de release. |
+
+Conséquences directes :
+
+1. Le majeur du `versionName` est le **signe de piste** lu par les apps : aujourd'hui `PluginExtensionLegacy.kt:65` code `versionName = "16.$versionCode"`. Il devra passer à `"17.$versionCode"`, sinon Animiru nous croit en lib 16 et Anikku continuera de charger des extensions v17 (crash sur `memo`).
+2. On peut aussi déclarer explicitement `<meta-data android:name="aniyomix.extensionLib" android:value="17"/>` (notre build ne le fait pas aujourd'hui) : Animiru le préfère au `versionName`.
+3. « 100 % strict » ne coûte **presque rien de plus** que le bump : les membres abstraits stricts (`supportsRelatedAnime`, `getRelatedAnimeList`) se règlent **une seule fois** dans `core.Source`, puisque les 21 extensions en héritent. Les extensions qui veulent de vraies relations surclassent ensuite.
+4. **Règle** : ne rien merger sur `dev`/`main` tant qu'Anikku n'a pas le support v17. La branche reste expérimentale, `dev` reste en v16.
+5. Le bump est **atomique** : dès que `aniyomi-lib = v17`, `internalData` devient une erreur de compilation (`DeprecationLevel.ERROR`) sur ~67 sites. Impossible de bumper sans migrer.
+
 
 ---
 
@@ -171,20 +183,28 @@ Notre CI publie aujourd'hui `index.min.json` au format keiyoushi (`create-repo.p
 
 ## 4. Plan de migration
 
-### Phase 0 — Bump + `memo` (bloquant, atomique)
+### Phase 0 — Bump + `memo` + socle strict (bloquant, atomique)
 
 1. `gradle/libs.versions.toml` : `aniyomi-lib = v17`.
-2. Helper unique dans `core` :
+2. `gradle/build-logic/src/main/kotlin/PluginExtensionLegacy.kt:65` : `versionName = "17.$versionCode"` (ou `"$libMajor.$versionCode"`). C'est ce que lisent Animiru et Anikku quand le manifeste ne déclare pas `aniyomix.extensionLib`.
+3. Manifeste : ajouter `<meta-data android:name="aniyomix.extensionLib" android:value="17"/>` dans le build-logic (préféré par Animiru). Vérifier le manifeste fusionné de l'APK.
+4. **Socle strict dans `core.Source`** (une fois, hérité par les 21 extensions) :
+   - `override val supportsRelatedAnime: Boolean get() = false`
+   - `override suspend fun getRelatedAnimeList(anime: SAnime): List<AnimeRelation> = emptyList()`
+   - `override suspend fun getAnimeEpisodeUpdate(...)` / `getAnimeSeasonUpdate(...)` : bridge générique vers `getAnimeDetails`/`getEpisodeList`/`getSeasonList` (respect des flags), pour que les apps strictes passent par le chemin v17 même avant la migration par extension.
+
+   Sans ça, le bump ne compile pas (membres abstraits) — et c'est précisément ce qui rend « 100 % strict » nettement moins cher que prévu.
+5. Helper `memo` dans `core` :
 
    ```kotlin
    /** Sérialise un payload maison dans le `memo` d'un hoster/vidéo. */
    fun Json.encodeMemo(element: JsonElement): JsonObject = element.jsonObject
    // ou : fun LinkSet.toMemo(json: Json): JsonObject = json.parseToJsonElement(toJsonString(json)).jsonObject
    ```
-3. Écriture : `Hoster(..., memo = LinkSet(seasonPath, links).toMemo(json))`.
+6. Écriture : `Hoster(..., memo = LinkSet(seasonPath, links).toMemo(json))`.
    Lecture : `hoster.memo.toString()` → `parseAs<LinkSet>(json)` (le `toString()` d'un `JsonObject` produit du JSON compact valide).
-4. Passer **tous** les fichiers de l'inventaire §3, y compris `SourceAuditor` (audit des hosters) et `extensiontest`.
-5. Garde-fou : `grep -rn "internalData" src core` ne doit plus renvoyer que des champs maison (DTO de `dessinanime`), à renommer au passage ; plus aucune utilisation de `Hoster`/`Video.internalData`.
+7. Passer **tous** les fichiers de l'inventaire §3, y compris `SourceAuditor` (audit des hosters) et `extensiontest`.
+8. Garde-fou : `grep -rn "internalData" src core` ne doit plus renvoyer que des champs maison (DTO de `dessinanime`), à renommer au passage ; plus aucune utilisation de `Hoster`/`Video.internalData`.
 
 > Astuce de vérification : `grep -rn "internalData =" src core` doit être vide (41 sites de départ), puis `grep -rn ".internalData" src core` doit l'être aussi (25 lectures).
 
@@ -276,14 +296,14 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 
 | Poste | Charge |
 |---|---|
-| Phase 0 — bump + `memo` | **1,5 j** |
+| Phase 0 — bump + build-logic + socle strict + `memo` | **2–2,5 j** |
 | Phase 1 — API combinée | **3–5 j** |
 | Phase 2 — anime-sama à venir | **0,5 j** |
 | Phase 3 — animés liés | **2–4 j** |
 | Phase 4 — statuts + `memo` | **1 j** |
 | Phase 5 — index protobuf | **1–2 j** |
 | Tests/samples (+25 %) | inclus ci-dessus, prévoir des retouches par extension |
-| **Sous-total sans torrent** | **~9–14 j** (≈ 2–3 semaines) |
+| **Sous-total sans torrent** | **~10–15 j** (≈ 2–3 semaines) |
 | Phase 6 — torrent (`HttpServer` + utils) | **8–13 j** |
 | **Total « vraiment tout »** | **~18–27 j** (≈ 4–5,5 semaines) |
 
@@ -299,21 +319,24 @@ Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). 
 ## 7. Checklist
 
 - [ ] Bump `aniyomi-lib = v17` (branche uniquement)
+- [ ] `PluginExtensionLegacy` : `versionName = "17.$versionCode"` + meta-data `aniyomix.extensionLib = 17`
+- [ ] Socle strict dans `core.Source` (`supportsRelatedAnime`, `getRelatedAnimeList`, `getAnimeEpisodeUpdate`, `getAnimeSeasonUpdate`)
 - [ ] Helper `memo` dans `core` + migration des 21 fichiers
 - [ ] `grep -rn "internalData" src core` = 0, build vert
 - [ ] Tests : `samples/french/animesama.json` + autres samples verts
-- [ ] `getAnimeEpisodeUpdate` sur les 21 extensions
+- [ ] `getAnimeEpisodeUpdate` sur les 21 extensions (perf, pas blocage : le socle strict bridge déjà)
 - [ ] `getAnimeSeasonUpdate` sur les 10 avec saisons
 - [ ] Cas anime-sama « à venir / 0 épisode » + test
 - [ ] `supportsRelatedAnime` + `getRelatedAnimeList`
 - [ ] Statuts `UPCOMING`/`ON_HIATUS`/`CANCELLED` mappés
 - [ ] `index.pb` publié + validé dans AniZen
 - [ ] Mise à jour du harnais (targets v17)
+- [ ] Validation sur **Animiru** (strict) et AniZen : install, popular/search/details/episodes/hosters/vidéos
 - [ ] Merge sur `dev` **seulement** quand Anikku supporte v17
 
 ## 8. Décisions à prendre
 
-- **Stratégie de bump** : **A** JitPack `v17` + migration `memo` (plan ci-dessus), ou **B** vendoriser la lib comme `sb-extensions-source` et garder `internalData` (cf. §4 bis) ?
+- ~~Stratégie de bump~~ : **tranché → A** (JitPack `v17` + `memo`), 100 % strict, pas de vendorisation (cf. §4 bis pour la comparaison).
 - Publier `index.pb` **en plus** de `index.min.json`, ou bascule complète ?
 - Gzip de l'index : oui/non ?
 - Animés liés : inclure un groupe « Saisons » pour anime-sama, ou seulement le bloc « Voir aussi » du site ?
