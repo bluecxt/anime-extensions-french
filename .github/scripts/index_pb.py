@@ -1125,6 +1125,16 @@ def _test_wire_layout() -> str:
         len(encode_varint(3688044905832724625)) == 9,
         "a 62 bit id must use a nine byte varint",
     )
+    _assert_true(encode_varint(300) == b"\xac\x02", "varint 300 must encode as ac 02")
+    _assert_true(
+        encode_varint(3688044905832724625)
+        == bytes((0x91, 0xF1, 0xE4, 0xFE, 0xD3, 0xA9, 0xA4, 0x97, 0x33)),
+        "a 62 bit id must use the protobuf varint bytes",
+    )
+    _assert_true(
+        _field_string(1, "abc") == b"\x0a\x03abc",
+        "string fields must use tag 0x0a and a length prefix",
+    )
     _assert_true(
         CONTENT_WARNING_NAMES
         == {
