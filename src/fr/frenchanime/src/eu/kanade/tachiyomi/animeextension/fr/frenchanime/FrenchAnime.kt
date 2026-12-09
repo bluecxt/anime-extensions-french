@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.GET
@@ -15,7 +16,14 @@ import fr.bluecxt.core.source.ConfigurableSource
 import fr.bluecxt.core.utils.safeRelativePath
 import keiyoushi.utils.useAsJsoup
 import kotlinx.serialization.json.Json
+import org.jsoup.nodes.Document
 import uy.kohesive.injekt.injectLazy
+
+/** Numéro de saison porté par un titre (« Saison 2 », « Season 2 »). */
+private val SEASON_NUMBER_REGEX = Regex("""(?i)(?:Saison|Season)\s*(\d+)""")
+
+/** Langue de diffusion portée par l'étiquette d'une carte de catalogue. */
+private val EPISODE_LANGUAGE_REGEX = Regex("(?i)vostfr|vf|french")
 
 class FrenchAnime : ConfigurableSource() {
     override val supportsRelatedAnime: Boolean = false
@@ -92,7 +100,7 @@ class FrenchAnime : ConfigurableSource() {
 
             val details = element.selectFirst("span.block-sai")?.text()?.trim() ?: ""
             val season = details.filter { it.isDigit() }.toIntOrNull()
-            val langMatch = Regex("(?i)vostfr|vf|french").find(details)?.value?.uppercase()
+            val langMatch = EPISODE_LANGUAGE_REGEX.find(details)?.value?.uppercase()
             val lang = if (langMatch == "FRENCH") "VF" else langMatch
 
             SAnime.create().apply {
@@ -110,10 +118,33 @@ class FrenchAnime : ConfigurableSource() {
     }
 
     // =========================== Anime Details ============================
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
-        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
-        val document = response.useAsJsoup()
 
+    /**
+     * Charge la page d'une œuvre.
+     *
+     * C'est la seule ressource que les détails et la liste d'épisodes ont en commun : la page
+     * contient à la fois les métadonnées et le bloc `div.eps` des numéros d'épisodes.
+     * [getAnimeEpisodeUpdate] la lit donc une fois pour les deux, au lieu d'un aller-retour par
+     * méthode.
+     *
+     * @param anime fiche dont l'URL relative désigne la page à charger.
+     * @return le document de la page, détaché de la réponse HTTP.
+     */
+    private suspend fun loadDetailsPage(anime: SAnime): Document {
+        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
+        return response.useAsJsoup()
+    }
+
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = applyDetails(anime, loadDetailsPage(anime))
+
+    /**
+     * Applique à une fiche les métadonnées de sa page déjà chargée.
+     *
+     * @param anime fiche mise à jour sur place.
+     * @param document page de l'œuvre, telle que renvoyée par [loadDetailsPage].
+     * @return la fiche mise à jour.
+     */
+    private fun applyDetails(anime: SAnime, document: Document): SAnime {
         anime.thumbnail_url = document.selectFirst("#posterimg")?.absUrl("src") ?: anime.thumbnail_url
 
         val movList = document.select("ul.mov-list li")
@@ -127,16 +158,25 @@ class FrenchAnime : ConfigurableSource() {
     }
 
     // ============================== Episodes ==============================
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
-        val document = response.useAsJsoup()
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = parseEpisodes(anime, loadDetailsPage(anime))
+
+    /**
+     * Construit la liste d'épisodes depuis une page d'œuvre déjà chargée.
+     *
+     * Le site livre tout le listing dans le texte de `div.eps`, sous la forme
+     * `numéro!url numéro!url …` ; il est renversé pour que les épisodes récents viennent en tête.
+     *
+     * @param anime fiche fournissant le titre, dont le numéro de saison alimente le préfixe.
+     * @param document page de l'œuvre, telle que renvoyée par [loadDetailsPage].
+     * @return les épisodes du plus récent au plus ancien.
+     */
+    private fun parseEpisodes(anime: SAnime, document: Document): List<SEpisode> {
         val episodeList = mutableListOf<SEpisode>()
         val lang = if (document.baseUri().contains("-vf")) "VF" else "VOSTFR"
 
         val epsData = document.selectFirst("div.eps")?.text() ?: return emptyList()
 
-        val sNumRegex = Regex("""(?i)(?:Saison|Season)\s*(\d+)""")
-        val sNumMatch = sNumRegex.find(anime.title)
+        val sNumMatch = SEASON_NUMBER_REGEX.find(anime.title)
         val sNum = sNumMatch?.groupValues?.get(1)?.toIntOrNull() ?: 1
         val sPrefix = if (sNumMatch != null && sNum > 1) "[S$sNum] " else ""
 
@@ -156,6 +196,32 @@ class FrenchAnime : ConfigurableSource() {
         }
 
         return episodeList.asReversed()
+    }
+
+    /**
+     * Rafraîchit en une seule lecture d'épisodes et de détails (extensions-lib 17).
+     *
+     * Les deux méthodes lisent la même page d'œuvre : elle n'est chargée qu'une fois dès que l'un
+     * des deux drapeaux est vrai, et pas du tout quand les deux sont faux.
+     *
+     * @param anime fiche à rafraîchir ; laissée intacte quand [fetchDetails] est faux.
+     * @param episodes épisodes déjà connus, renvoyés tels quels quand [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     * @return la fiche et les épisodes rafraîchis selon les drapeaux.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val document = loadDetailsPage(anime)
+        val updatedAnime = if (fetchDetails) applyDetails(anime, document) else anime
+        val updatedEpisodes = if (fetchEpisodes) parseEpisodes(updatedAnime, document) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     // ============================ Video Links =============================
