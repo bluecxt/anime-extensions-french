@@ -228,12 +228,51 @@ Idée validée : le site publie des fiches pour des animés pas encore sortis, a
 
 ### Phase 6 — Optionnel, décidé plus tard
 
-- **Thumbnails de seeking** : impossible aujourd'hui, aucun de nos hosts n'expose de planche (vérifié `EXT-X-IMAGE-STREAM-INF`, `.vtt`, sprite : Vidmoly ✗, Voe ✗, Uqload ✗). Plomberie prête (parse HLS image stream ou VTT → `TileInfo`) le jour où un host en publie.
+- **Thumbnails de seeking** : recette prête dans le retour d'expérience §4 bis (parse VTT `#xywh` + en-têtes de tuiles) ; impossible aujourd'hui, aucun de nos hosts n'expose de planche (vérifié `EXT-X-IMAGE-STREAM-INF`, `.vtt`, sprite : Vidmoly ✗, Voe ✗, Uqload ✗). Plomberie prête (parse HLS image stream ou VTT → `TileInfo`) le jour où un host en publie.
 - **`HttpServer` + `torrentutils`** : projet séparé (streaming torrent pour `torrentio`/`torrentioanime`), 8–13 j.
 
 ---
 
-## 5. Chiffrage
+## 4 bis. Retour d'expérience : `salmanbappi/sb-extensions-source`
+
+Regardé le 09/12/2026 (branche `master`, ~3 700 fichiers, dernier push 08/12). C'est le dépôt d'extensions de l'auteur d'AniZen, déjà passé à v17. Leur stratégie est **très différente de la nôtre**, et instructive.
+
+### Leur approche : lib vendorée, pas de `memo`
+
+- Ils ne consomment plus le JitPack : `settings.gradle.kts` fait `include(":extensions-lib")` (+ `:compiler`), avec un module Android local (`namespace = "eu.kanade.tachiyomi.animeextensions"`, `extensions-lib/`).
+- Ce module expose bien l'API v17 (`getAnimeEpisodeUpdate`, `getRelatedAnimeList`, `supportsRelatedAnime`, `getVideoThumbnails`, `getImageTile`, `createHttpServer`) **mais garde les modèles v16** : `data class Video(…, val internalData: String = "", …)` **sans `memo`** et **sans** le `DeprecationLevel.ERROR`. Ils n'ont donc **rien migré** : `internalData` reste utilisé partout.
+- Ça fonctionne parce que l'app (AniZen) fournit un constructeur de compatibilité `@Deprecated(…, level = HIDDEN)` « Used only for compatibility with ext lib 16 » : les appels compilés en forme v16 se lient à ce constructeur au runtime.
+- Ce qu'ils ont réellement adopté :
+  - **12 sources** avec `getVideoThumbnails` (`hianimems`, `aniwave`, `anikage`, `anilight`, `anikura`, `itachi`, `reanime`, `watchanimez`, `anitusk`, `gotaku`, `fouranimo`, `netmirror`) ;
+  - **1 seule** avec `getRelatedAnimeList` ;
+  - **1** avec `HttpServer` (proxy local de sous-titres dans `anipm`) ;
+  - **0** surclassement de `getAnimeEpisodeUpdate` (ils laissent le bridge de l'app faire `getAnimeDetails` + `getEpisodeList`).
+
+### La recette thumbnails (à reprendre telle quelle)
+
+1. Helper dans leur `core` : `keiyoushi/source/model/VideoThumbnails.kt` + **test JUnit** de 68 lignes.
+   - parse du **WebVTT** : `^\s*((?:\d+:)?\d+:\d+(?:\.\d+)?)\s*-->` pour le timing, `#xywh=(\d+),(\d+),(\d+),(\d+)` pour la tuile ;
+   - URLs relatives résolues contre l'URL du `.vtt` ;
+   - `fromVtt(response)` récupère l'URL finale et les headers du VTT, en retirant les credentials (`Authorization`, `Proxy-Authorization`, `Cookie`) ;
+   - cues sans aire ou illisibles ignorés ; `null` si aucune tuile.
+2. Le **VTT est porté par la vidéo** : l'extracteur met `internalData = "$PREFIX$vttUrl\n$referer"` (chaque source a son préfixe : `thumbs:`, `thumbnails_vtt::`, `thumbnails:`), et `getVideoThumbnails(video)` vérifie le préfixe, fetch le VTT avec le `Referer`, parse, et retourne `ThumbnailInfo(tileInfo = tiles.map { TileInfo(…) }, imageTileUrls = urls)`.
+3. `getImageTile(url)` n'a pas de paramètre headers → la source **mémorise** `imageTileHeaders: Map<String, Headers>` au moment du `getVideoThumbnails`, puis `client.get(url, headers).use { BitmapFactory.decodeStream(it.body.byteStream()) }`.
+4. Pièges qu'ils ont corrigés en prod (leur log de commits) :
+   - certains hosts exigent le `Referer` mais rejettent `Origin`/`Accept` sur le VTT et les tuiles (`Anidap`, `Animex`) ;
+   - ne pas propager les cookies/credentials au CDN des tuiles ;
+   - assainir les URLs malformées (IP/protocole) avant de fetcher ;
+   - mipmap/`ic_launcher` et bumps de version par extension à chaque itération.
+
+### Conséquence pour nous
+
+- Ça confirme que **`getAnimeEpisodeUpdate` est optionnel** : personne ne l'a implémenté, l'app bridge fait le travail. À garder pour la fin (ou seulement pour anime-sama « à venir », où l'API combinée apporte une vraie garantie de cohérence).
+- Sur les thumbnails, la brique manquante n'est pas le code mais **la source de sprites** : leurs 12 sources s'appuient sur des hosts (megaplay, anidap, animex, miroirs hianime) qui publient un `thumbnails.vtt`. Leurs extensions qui passent par Vidmoly/VOE/Uqload n'en ont pas plus que nous.
+- Deux stratégies possibles pour le bump, à trancher :
+  - **A (notre plan actuel)** : JitPack `v17` + migration `memo` (41 sites). Propre, suit l'upstream, mais dépend d'AniZen ≥ 0.6.3 et Anikku v17.
+  - **B (celle de sb)** : vendoriser la lib dans le repo, garder `internalData`, n'ajouter que les API v17 utiles. Zéro migration `memo`, mais on possède un fork de la lib et on dépend du constructeur de compatibilité de l'app.
+- Si on reste en **A**, la recette thumbnails se transpose : le VTT voyage dans `memo` (`video.memo["thumbnails"] = …`) au lieu de `internalData`, et `getImageTile` garde son cache d'en-têtes.
+
+
 
 | Poste | Charge |
 |---|---|
@@ -274,6 +313,7 @@ Idée validée : le site publie des fiches pour des animés pas encore sortis, a
 
 ## 8. Décisions à prendre
 
+- **Stratégie de bump** : **A** JitPack `v17` + migration `memo` (plan ci-dessus), ou **B** vendoriser la lib comme `sb-extensions-source` et garder `internalData` (cf. §4 bis) ?
 - Publier `index.pb` **en plus** de `index.min.json`, ou bascule complète ?
 - Gzip de l'index : oui/non ?
 - Animés liés : inclure un groupe « Saisons » pour anime-sama, ou seulement le bloc « Voir aussi » du site ?
