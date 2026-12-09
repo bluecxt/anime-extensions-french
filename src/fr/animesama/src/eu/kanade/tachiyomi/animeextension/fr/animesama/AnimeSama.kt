@@ -40,6 +40,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.HttpException
@@ -265,9 +266,28 @@ class AnimeSama :
 
     // =========================== Anime details ============================
 
+    /**
+     * Rafraîchit les métadonnées d'une fiche depuis sa page d'œuvre.
+     *
+     * @param anime fiche à rafraîchir.
+     */
     override suspend fun getAnimeDetails(anime: SAnime): SAnime {
         val stored = anime.storedMedia() ?: return getLegacyAnimeDetails(anime)
-        val hub = loadHub(stored.url)
+        return refreshDetails(anime, stored, loadHub(stored.url))
+    }
+
+    /**
+     * Applique à une fiche les métadonnées d'une page d'œuvre déjà chargée.
+     *
+     * Séparé pour que [getAnimeEpisodeUpdate] partage une seule lecture du hub entre les détails et
+     * la liste d'épisodes, au lieu d'appeler [getAnimeDetails] puis [getEpisodeList] et de charger
+     * deux fois la même page.
+     *
+     * @param anime fiche à mettre à jour sur place.
+     * @param stored payload décodé de la fiche.
+     * @param hub métadonnées de la page d'œuvre.
+     */
+    private suspend fun refreshDetails(anime: SAnime, stored: MediaUrl, hub: HubInfo): SAnime {
         val target = resolveTarget(stored, hub)
         val seasonLabel = target?.label ?: stored.season
         val titles = knownTitles(stored, hub)
@@ -420,6 +440,44 @@ class AnimeSama :
         url = this@toRelatedAnime.media.toJsonString(json)
     }
 
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * Le chemin hub/saison est lu une seule fois : la page du hub est chargée ici, puis partagée
+     * par [refreshDetails] et [readEpisodes]. Les drapeaux sont respectés strictement :
+     *  - les deux à `false` : les arguments sont renvoyés tels quels, sans aucune requête ;
+     *  - [fetchDetails] à `false` : la fiche n'est pas rafraîchie et l'objet fourni est renvoyé
+     *    tel quel, sans requête de détails ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle, sans requête
+     *    d'épisodes.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val stored = anime.storedMedia()
+        // Entries written before the JSON format carry no work page contract: the generic bridge
+        // already applies the flags one call at a time.
+        if (stored == null) return super.getAnimeEpisodeUpdate(anime, episodes, fetchDetails, fetchEpisodes)
+
+        // The single hub read both halves of the refresh share.
+        val hub = loadHub(stored.url)
+        val updatedAnime = if (fetchDetails) refreshDetails(anime, stored, hub) else anime
+        if (!fetchEpisodes) return SAnimeEpisodeUpdate(updatedAnime, episodes)
+
+        val read = readEpisodes(updatedAnime, stored, hub)
+        return SAnimeEpisodeUpdate(updatedAnime, read.episodes)
+    }
+
     // ============================== Seasons ===============================
 
     override suspend fun getSeasonList(anime: SAnime): List<SAnime> {
@@ -437,31 +495,70 @@ class AnimeSama :
 
     // ============================== Episodes ==============================
 
+    /**
+     * Liste les épisodes d'une fiche, depuis sa page de saison.
+     *
+     * @param anime fiche dont on veut les épisodes.
+     */
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
         val stored = anime.storedMedia() ?: return getLegacyEpisodeList(anime)
-        val hub = loadHub(stored.url)
+        return readEpisodes(anime, stored, loadHub(stored.url)).episodes
+    }
+
+    /**
+     * Résultat de la lecture des épisodes d'une fiche.
+     *
+     * @property episodes épisodes à afficher, vide quand la saison n'en déclare aucun.
+     * @property unreleased `true` quand une liste [episodes] vide signifie « pas encore diffusé »
+     *   plutôt que « plus rien à voir » : la page d'œuvre ne déclare aucune saison, ou la page de
+     *   saison a répondu sans script d'épisodes. Un échec réseau n'est jamais [unreleased], donc
+     *   une panne ne peut ni vider une bibliothèque ni marquer une œuvre comme à venir.
+     */
+    private data class EpisodeRead(
+        val episodes: List<SEpisode>,
+        val unreleased: Boolean,
+    )
+
+    /**
+     * Lit les épisodes d'une fiche depuis une page d'œuvre déjà chargée.
+     *
+     * Séparé de [getEpisodeList] pour que [getAnimeEpisodeUpdate] réutilise le hub chargé pour les
+     * détails.
+     *
+     * @param anime fiche à lire, utilisée pour le repli de titre et le rapport.
+     * @param stored payload décodé de la fiche.
+     * @param hub métadonnées de la page d'œuvre.
+     */
+    private suspend fun readEpisodes(anime: SAnime, stored: MediaUrl, hub: HubInfo): EpisodeRead {
         // A work with several seasons has no episode of its own until a season is chosen. Some
         // clients call this before (or while) getAnimeDetails runs, so the fetch type is not set
         // yet and the season list is never requested: answering with an empty list makes them
         // show an error, so a single explanatory episode is returned instead.
         val target = resolveTarget(stored, hub)
-            ?: return if (hub.seasons.size > 1) listOf(hubPlaceholder()) else emptyList()
+            ?: return if (hub.seasons.size > 1) {
+                EpisodeRead(listOf(hubPlaceholder()), unreleased = false)
+            } else {
+                // The page declares no panel at all: the work is announced but its season is not
+                // published yet.
+                EpisodeRead(emptyList(), unreleased = true)
+            }
 
         val seasonPath = SitePaths.seasonPath(target.path)
         val primaryLanguage = SitePaths.language(target.path) ?: stored.lang ?: DEFAULT_LANGUAGE
-        val primaryDocument = pages.load(SitePaths.seasonUrl(seasonPath, primaryLanguage)) ?: return emptyList()
+        val primaryDocument = pages.load(SitePaths.seasonUrl(seasonPath, primaryLanguage))
+            ?: return EpisodeRead(emptyList(), unreleased = false)
         val primaryInfo = SeasonPage.parse(primaryDocument)
 
         // A season that is not out yet answers `200` with no `bdd` script: there is simply
         // nothing to list, which is not a network error.
-        if (primaryInfo.bdd == null) return emptyList()
+        if (primaryInfo.bdd == null) return EpisodeRead(emptyList(), unreleased = true)
 
         val languages = primaryInfo.languages.ifEmpty {
             listOf(LanguageRef(primaryLanguage, primaryLanguage.uppercase()))
         }
         val tracks = languages.parallelMap { language -> language to loadScript(seasonPath, language.slug) }
         val episodeCount = tracks.maxOfOrNull { (_, script) -> script?.episodeCount ?: 0 } ?: 0
-        if (episodeCount == 0) return emptyList()
+        if (episodeCount == 0) return EpisodeRead(emptyList(), unreleased = true)
 
         val seasonLabel = target.label.ifBlank { primaryInfo.seasonLabel.orEmpty() }
         val seriesTitle = hub.title?.takeIf { it.isNotBlank() } ?: anime.title
@@ -476,7 +573,7 @@ class AnimeSama :
         )
         val seasonZero = loadSeasonZero(seriesTitle, tvdb, episodeCount)
 
-        return buildEpisodes(
+        val episodeList = buildEpisodes(
             animeTitle = seriesTitle,
             seasonPath = seasonPath,
             seasonLabel = seasonLabel,
@@ -488,6 +585,8 @@ class AnimeSama :
         )
             .reversed()
             .checkAndReportEpisodeIssues(baseUrl, seasonPath, anime.title)
+
+        return EpisodeRead(episodeList, unreleased = false)
     }
 
     // ============================== Hosters ===============================
