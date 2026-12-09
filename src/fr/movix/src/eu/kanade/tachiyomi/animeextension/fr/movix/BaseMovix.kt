@@ -12,6 +12,9 @@ import eu.kanade.tachiyomi.animeextension.fr.movix.dto.MovixTmdbResponse
 import eu.kanade.tachiyomi.animeextension.fr.movix.dto.MovixTvLinksResponse
 import eu.kanade.tachiyomi.animeextension.fr.movix.dto.MovixWiflixResponse
 import eu.kanade.tachiyomi.animesource.model.Hoster
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
+import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.awaitSuccess
 import fr.bluecxt.core.model.VoiceLanguage.VA
@@ -112,6 +115,86 @@ abstract class BaseMovix(override val name: String) : ConfigurableSource() {
 
     companion object {
         const val PREFIX_SEARCH = "id:"
+    }
+
+    /**
+     * Ressource partagée par un rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * Une session est ouverte quand au moins un des deux drapeaux est vrai. Elle charge
+     * paresseusement ce que les deux moitiés lisent en commun (document TMDB, entrée de cache) et
+     * le sert sans le relire. Les deux sources concrètes ne codent que ce chargement et
+     * l'application des champs ; toute la logique de drapeaux vit dans [getAnimeEpisodeUpdate].
+     */
+    protected abstract class UpdateSession {
+        /**
+         * Applique à [anime] les métadonnées de la fiche.
+         *
+         * @param anime fiche à mettre à jour sur place.
+         */
+        abstract suspend fun refreshDetails(anime: SAnime): SAnime
+
+        /**
+         * Construit la liste d'épisodes de [anime] depuis la ressource déjà chargée.
+         *
+         * @param anime fiche dont on veut les épisodes.
+         */
+        abstract suspend fun readEpisodes(anime: SAnime): List<SEpisode>
+    }
+
+    /**
+     * Ouvre la session de rafraîchissement de [anime].
+     *
+     * @param anime fiche dont les détails et les épisodes peuvent être demandés.
+     */
+    protected abstract fun openUpdateSession(anime: SAnime): UpdateSession
+
+    /**
+     * Rafraîchit les métadonnées d'une fiche depuis sa ressource (API v17).
+     *
+     * Passe par [openUpdateSession] : le même chemin que [getAnimeEpisodeUpdate], donc une seule
+     * définition de la lecture pour les deux points d'entrée.
+     *
+     * @param anime fiche à rafraîchir.
+     */
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = openUpdateSession(anime).refreshDetails(anime)
+
+    /**
+     * Liste les épisodes d'une fiche depuis sa ressource (API v17).
+     *
+     * Passe par [openUpdateSession] : le même chemin que [getAnimeEpisodeUpdate].
+     *
+     * @param anime fiche dont on veut les épisodes.
+     */
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = openUpdateSession(anime).readEpisodes(anime)
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * Les drapeaux sont respectés strictement :
+     *  - les deux à `false` : les arguments sont renvoyés tels quels, sans ouvrir de session ;
+     *  - [fetchDetails] à `false` : l'objet fourni est renvoyé intact ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle.
+     *
+     * La session est ouverte une seule fois : sa ressource commune n'est donc chargée qu'une fois,
+     * et zéro fois quand les deux drapeaux sont faux.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val session = openUpdateSession(anime)
+        val updatedAnime = if (fetchDetails) session.refreshDetails(anime) else anime
+        if (!fetchEpisodes) return SAnimeEpisodeUpdate(updatedAnime, episodes)
+        return SAnimeEpisodeUpdate(updatedAnime, session.readEpisodes(updatedAnime))
     }
 
     /**

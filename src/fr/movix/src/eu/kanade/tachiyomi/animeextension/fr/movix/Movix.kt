@@ -133,14 +133,67 @@ class Movix : BaseMovix("Movix") {
         return "$baseUrl/$cleanUrl"
     }
 
-    // ========================= DETAILS =========================
+    // ========================= DETAILS & EPISODES =========================
 
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
+    override fun openUpdateSession(anime: SAnime): UpdateSession {
         val (type, tmdbId) = parseAnimeUrl(anime.url)
-        val url = "$tmdbBase/$type/$tmdbId?api_key=$tmdbKey&language=$tmdbLang"
-        val detail: TmdbDetailResponse = client.newCall(GET(url)).awaitSuccess().use {
-            json.decodeFromString(it.body.string())
+        return TmdbUpdateSession(type, tmdbId)
+    }
+
+    /**
+     * Session TMDB : le document `movie`/`tv` est la ressource commune aux détails et aux épisodes.
+     *
+     * Il n'est lu qu'à la première moitié qui en a besoin : les épisodes d'un film se déduisent de
+     * l'URL, donc une fiche film rafraîchie sans détails ne fait aucune requête.
+     */
+    private inner class TmdbUpdateSession(private val type: String, private val tmdbId: String) : UpdateSession() {
+        private var loadedDetail: TmdbDetailResponse? = null
+
+        /** Document TMDB de la fiche, chargé au plus une fois par session. */
+        private suspend fun detail(): TmdbDetailResponse {
+            loadedDetail?.let { return it }
+            val url = "$tmdbBase/$type/$tmdbId?api_key=$tmdbKey&language=$tmdbLang"
+            return client.newCall(GET(url)).awaitSuccess().use {
+                json.decodeFromString<TmdbDetailResponse>(it.body.string())
+            }.also { loadedDetail = it }
         }
+
+        override suspend fun refreshDetails(anime: SAnime): SAnime = applyDetails(anime, detail(), type)
+
+        override suspend fun readEpisodes(anime: SAnime): List<SEpisode> {
+            if (type == "movie") {
+                return listOf(
+                    SEpisode.create().apply {
+                        name = "[Movie] ${anime.title}"
+                        episode_number = 1f
+                        url = anime.url
+                    },
+                )
+            }
+
+            val specificSeasonStr = anime.url.substringAfter("#s", "").substringBefore("|")
+            val specificSeason = specificSeasonStr.toIntOrNull()
+
+            var seasons = detail().seasons?.filter { (it.seasonNumber ?: 0) > 0 } ?: return emptyList()
+
+            if (specificSeason != null) {
+                seasons = seasons.filter { it.seasonNumber == specificSeason }
+            }
+
+            return seasons.flatMap { season ->
+                fetchSeasonEpisodes(type, tmdbId, season)
+            }.asReversed()
+        }
+    }
+
+    /**
+     * Applique à [anime] les champs du document TMDB [detail].
+     *
+     * @param anime fiche à mettre à jour sur place.
+     * @param detail document TMDB de la fiche.
+     * @param type `movie` ou `tv`.
+     */
+    private fun applyDetails(anime: SAnime, detail: TmdbDetailResponse, type: String): SAnime {
         anime.description = buildString {
             val date = (detail.releaseDate ?: detail.firstAirDate)?.split("-")?.first()
             if (!date.isNullOrBlank()) append("Date de sortie : $date\n\n")
@@ -207,38 +260,6 @@ class Movix : BaseMovix("Movix") {
     }
 
     // ========================= EPISODES =========================
-
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val (type, tmdbId) = parseAnimeUrl(anime.url)
-
-        if (type == "movie") {
-            return listOf(
-                SEpisode.create().apply {
-                    name = "[Movie] ${anime.title}"
-                    episode_number = 1f
-                    url = anime.url
-                },
-            )
-        }
-
-        val specificSeasonStr = anime.url.substringAfter("#s", "").substringBefore("|")
-        val specificSeason = specificSeasonStr.toIntOrNull()
-
-        val tmdbUrl = "$tmdbBase/$type/$tmdbId?api_key=$tmdbKey&language=$tmdbLang"
-        val detail: TmdbDetailResponse = client.newCall(GET(tmdbUrl)).awaitSuccess().use {
-            json.decodeFromString(it.body.string())
-        }
-
-        var seasons = detail.seasons?.filter { (it.seasonNumber ?: 0) > 0 } ?: return emptyList()
-
-        if (specificSeason != null) {
-            seasons = seasons.filter { it.seasonNumber == specificSeason }
-        }
-
-        return seasons.flatMap { season ->
-            fetchSeasonEpisodes(type, tmdbId, season)
-        }.asReversed()
-    }
 
     private suspend fun fetchSeasonEpisodes(type: String, tmdbId: String, season: TmdbSeason): List<SEpisode> {
         val sn = season.seasonNumber ?: return emptyList()

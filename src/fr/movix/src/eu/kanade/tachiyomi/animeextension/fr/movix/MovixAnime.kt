@@ -199,37 +199,112 @@ class MovixAnime : BaseMovix("Movix Anime") {
         return "$baseUrl$cleanUrl"
     }
 
-    // ============================ Details ============================
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
-        Log.d(MOVIXANIME_LOG, "getAnimeDetails START for: ${anime.title}")
-        Log.d(MOVIXANIME_LOG, "Incoming URL: ${anime.url}")
+    // ============================ Details & Episodes ============================
+    override fun openUpdateSession(anime: SAnime): UpdateSession = AnimeUpdateSession(anime)
 
-        val id = anime.url.substringAfter("/anime/").substringBefore("#").substringBefore("?")
-        Log.d(MOVIXANIME_LOG, "Parsed ID (Cache Key): $id")
+    /**
+     * Session de rafraîchissement d'une fiche Movix Anime.
+     *
+     * La ressource commune est l'entrée [AnimeItem] : les détails la résolvent (avec un fetch de
+     * secours quand le cache l'ignore), la liste d'épisodes réutilise la même entrée au lieu de la
+     * rechercher une seconde fois. Les métadonnées TMDB sont aussi mémorisées pour la passe : une
+     * saison demandée par les deux moitiés n'est résolue qu'une fois.
+     */
+    private inner class AnimeUpdateSession(anime: SAnime) : UpdateSession() {
+        private val id = anime.url.substringAfter("/anime/").substringBefore("#").substringBefore("?")
+        private val cleanId = id.removePrefix(PREFIX_SEARCH)
 
-        var item = animeCache[id]
-        Log.d(MOVIXANIME_LOG, "Item found in cache? ${item != null}")
-
-        if (item == null) {
-            item = fetchMissingAnimeItem(id)
+        /** Nom décodé de la fiche, calculé seulement si la liste d'épisodes en a besoin. */
+        private val decodedName: String by lazy {
+            java.net.URLDecoder.decode(cleanId, "UTF-8").split("/").last { it.isNotBlank() }
         }
 
-        if (item != null) {
-            val titleFromUrl = anime.url.substringAfter("|", "").takeIf { it.isNotBlank() }
-            val titleToSearch = titleFromUrl ?: anime.title
+        private val tmdb = SmartTmdbMemo()
 
-            val tmdbMetadata = if (anime.url.contains("#s")) {
-                fetchSmartTmdbMetadata(titleToSearch)
-            } else {
-                fetchSmartTmdbMetadata(item.name)
+        /** Entrée résolue par les détails, mémorisée pour la liste d'épisodes. */
+        private var resolvedDetailsItem: AnimeItem? = null
+        private var detailsItemResolved = false
+
+        /** Entrée des détails, avec le fetch de secours quand le cache ne la connaît pas. */
+        private suspend fun resolveDetailsItem(): AnimeItem? {
+            if (!detailsItemResolved) {
+                resolvedDetailsItem = animeCache[id] ?: fetchMissingAnimeItem(id)
+                detailsItemResolved = true
+            }
+            return resolvedDetailsItem
+        }
+
+        /** Entrée de la liste d'épisodes : celle des détails, sinon cache exact, sinon nom décodé. */
+        private fun episodesItem(): AnimeItem? = resolvedDetailsItem
+            ?: animeCache[id]
+            ?: animeCache.values.firstOrNull { it.name.equals(decodedName, true) }
+
+        override suspend fun refreshDetails(anime: SAnime): SAnime {
+            Log.d(MOVIXANIME_LOG, "getAnimeDetails START for: ${anime.title}")
+            Log.d(MOVIXANIME_LOG, "Incoming URL: ${anime.url}")
+            Log.d(MOVIXANIME_LOG, "Parsed ID (Cache Key): $id")
+            Log.d(MOVIXANIME_LOG, "Item found in cache? ${animeCache[id] != null}")
+
+            val item = resolveDetailsItem()
+
+            if (item != null) {
+                val titleFromUrl = anime.url.substringAfter("|", "").takeIf { it.isNotBlank() }
+                val titleToSearch = titleFromUrl ?: anime.title
+
+                val tmdbMetadata = if (anime.url.contains("#s")) {
+                    tmdb.get(titleToSearch)
+                } else {
+                    tmdb.get(item.name)
+                }
+
+                applyTmdbMetadata(anime, tmdbMetadata)
+                anime.fetch_type = resolveFetchType(anime, item)
             }
 
-            applyTmdbMetadata(anime, tmdbMetadata)
-            anime.fetch_type = resolveFetchType(anime, item)
+            anime.initialized = true
+            return anime
         }
 
-        anime.initialized = true
-        return anime
+        override suspend fun readEpisodes(anime: SAnime): List<SEpisode> {
+            val item = episodesItem() ?: return emptyList()
+
+            val sIdxFromUrl = anime.url.substringAfter("#s", "").substringBefore("|").toIntOrNull()
+
+            val seasonsToProcess = if (sIdxFromUrl != null) {
+                listOf(item.seasons[sIdxFromUrl] to (sIdxFromUrl + 1))
+            } else {
+                item.seasons.mapIndexed { index, season -> season to (index + 1) }
+            }
+
+            val allEpisodes = mutableListOf<SEpisode>()
+            for ((season, seasonNumber) in seasonsToProcess) {
+                allEpisodes.addAll(processSeasonEpisodes(item, season, seasonNumber, id, tmdb))
+            }
+
+            return allEpisodes.asReversed()
+        }
+    }
+
+    /**
+     * Mémo des métadonnées TMDB d'une même passe.
+     *
+     * Les détails et la liste d'épisodes visent souvent la même saison : retenir le résultat évite
+     * de refaire la recherche, le repli et le filtrage des épisodes.
+     */
+    private inner class SmartTmdbMemo {
+        private val entries = mutableMapOf<Pair<String, Boolean>, TmdbMetadata?>()
+
+        /**
+         * Métadonnées de [title], ou `null` si la recherche n'a rien donné.
+         *
+         * @param title titre recherché.
+         * @param isMovieHint indice « film » transmis à la recherche.
+         */
+        suspend fun get(title: String, isMovieHint: Boolean = false): TmdbMetadata? {
+            val key = title to isMovieHint
+            if (entries.containsKey(key)) return entries[key]
+            return fetchSmartTmdbMetadata(title, isMovieHint).also { entries[key] = it }
+        }
     }
 
     /** Force un fetchAndCache quand l'item est absent du cache, puis renvoie l'item éventuel. */
@@ -366,35 +441,12 @@ class MovixAnime : BaseMovix("Movix Anime") {
         }
     }
 
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val id = anime.url.substringAfter("/anime/").substringBefore("#").substringBefore("?")
-        val cleanId = id.removePrefix(PREFIX_SEARCH)
-        val decodedName = java.net.URLDecoder.decode(cleanId, "UTF-8").split("/").last { it.isNotBlank() }
-        val item =
-            animeCache[id] ?: animeCache.values.firstOrNull { it.name.equals(decodedName, true) } ?: return emptyList()
-
-        val sIdxFromUrl = anime.url.substringAfter("#s", "").substringBefore("|").toIntOrNull()
-
-        val seasonsToProcess = if (sIdxFromUrl != null) {
-            listOf(item.seasons[sIdxFromUrl] to (sIdxFromUrl + 1))
-        } else {
-            item.seasons.mapIndexed { index, season -> season to (index + 1) }
-        }
-
-        val allEpisodes = mutableListOf<SEpisode>()
-        for ((season, seasonNumber) in seasonsToProcess) {
-            val episodes = processSeasonEpisodes(item, season, seasonNumber, id)
-            allEpisodes.addAll(episodes)
-        }
-
-        return allEpisodes.asReversed()
-    }
-
     private suspend fun processSeasonEpisodes(
         item: AnimeItem,
         season: Season,
         seasonNumber: Int,
         id: String,
+        tmdb: SmartTmdbMemo,
     ): List<SEpisode> {
         val fullTitle = seasonFullTitle(item, season)
         Log.d(
@@ -404,7 +456,7 @@ class MovixAnime : BaseMovix("Movix Anime") {
 
         val kind = computeSeasonKind(fullTitle, season, seasonNumber)
 
-        val tmdbMetadata = fetchSmartTmdbMetadata(fullTitle, kind.isMovieHint)
+        val tmdbMetadata = tmdb.get(fullTitle, kind.isMovieHint)
         val (siteOffset, oavOffset) = calculateSeasonOffsets(item, season)
 
         val activeTmdbMeta =
