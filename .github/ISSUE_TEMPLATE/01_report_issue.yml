@@ -86,4 +86,4 @@ body:
               - label: I have updated all installed extensions.
                 required: true
               - label: I am using the latest version of the stable version of AniZen
-                require: true
+                required: true

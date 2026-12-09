@@ -15,8 +15,10 @@ package eu.kanade.tachiyomi.animeextension.fr.animesama.site
  * always detected from the last segment against a fixed list instead of being parsed.
  */
 internal object SitePaths {
-    /** Language slugs the site accepts as the last segment of a season page. */
-    private val languageSlugs = setOf(
+    /**
+     * Language slugs the site accepts as the last segment of a season page, most common first.
+     */
+    internal val languageSlugs = linkedSetOf(
         "vostfr",
         "vf",
         "vf1",
@@ -91,5 +93,5 @@ internal object SitePaths {
      * @param seasonPath season root, for example `/catalogue/07-ghost/saison1`.
      * @param lang language slug, for example `vostfr`.
      */
-    fun seasonUrl(seasonPath: String, lang: String): String = "${normalize(seasonPath)}/$lang"
+    fun seasonUrl(seasonPath: String, lang: String): String = "${normalize(seasonPath)}/$lang/"
 }
