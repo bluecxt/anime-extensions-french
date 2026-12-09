@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.GET
@@ -33,6 +34,9 @@ import uy.kohesive.injekt.injectLazy
 /** Nombre maximal de segments conservés et secret XOR du slug. */
 private const val MAX_PATH_PARTS = 3
 private const val SLUG_XOR_SECRET = 175
+
+/** Séparateur des libellés d'épisode « TYPE 01 ». */
+private val WHITESPACE_REGEX = Regex("\\s+")
 
 class ADKami : ConfigurableSource() {
     override val supportsRelatedAnime: Boolean = false
@@ -125,17 +129,42 @@ class ADKami : ConfigurableSource() {
         )
 
     // =========================== Anime Details ============================
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
-        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
-        val document = response.useAsJsoup()
 
+    /**
+     * Rafraîchit les métadonnées d'une fiche depuis sa page.
+     *
+     * @param anime fiche à rafraîchir.
+     */
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = refreshDetails(anime, loadAnimeDocument(anime))
+
+    /**
+     * Charge la page d'une fiche.
+     *
+     * C'est la ressource que les détails et les épisodes ont en commun : [getAnimeDetails] et
+     * [getEpisodeList] lisent la même URL, et [getAnimeEpisodeUpdate] ne la charge donc qu'une
+     * fois.
+     *
+     * @param anime fiche dont la page est lue.
+     */
+    private suspend fun loadAnimeDocument(anime: SAnime): Document = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess().useAsJsoup()
+
+    /**
+     * Applique à une fiche les métadonnées d'une page d'ores et déjà chargée.
+     *
+     * Séparé de [getAnimeDetails] pour que [getAnimeEpisodeUpdate] partage une seule lecture de la
+     * page entre les détails et la liste d'épisodes.
+     *
+     * @param anime fiche à mettre à jour sur place.
+     * @param document page de la fiche.
+     */
+    private fun refreshDetails(anime: SAnime, document: Document): SAnime {
         val descElement = document.selectFirst("p.m-hidden")
         anime.description = if (descElement != null) {
             val tempDesc = descElement.clone()
             tempDesc.select("a").remove()
             tempDesc.text().trim()
         } else {
-            document.select("#look-video br").first()?.nextSibling()?.toString()?.trim()
+            document.selectFirst("#look-video br")?.nextSibling()?.toString()?.trim()
                 ?: document.select(".fiche-info h4[itemprop=alternateName]").next().text()
         }
 
@@ -166,11 +195,50 @@ class ADKami : ConfigurableSource() {
     }
 
     // ============================== Episodes ==============================
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
-        val document = response.useAsJsoup()
 
+    /**
+     * Liste les épisodes d'une fiche, depuis sa page.
+     *
+     * @param anime fiche dont on veut les épisodes.
+     */
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
+        val document = loadAnimeDocument(anime)
         return mergeEpisodes(parseEpisodes(anime, document))
+    }
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * Les deux méthodes lisent la même page de fiche : elle n'est chargée qu'une seule fois, puis
+     * partagée par [refreshDetails] et [parseEpisodes]. Les drapeaux sont respectés strictement :
+     *  - les deux à `false` : aucun appel réseau, arguments renvoyés tels quels ;
+     *  - [fetchDetails] à `false` : la fiche fournie n'est pas modifiée ;
+     *  - [fetchEpisodes] à `false` : la page n'est lue que pour les détails, et la liste fournie
+     *    est renvoyée telle quelle.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        // One page read for both halves of the refresh: the details and the episode list are
+        // parsed from the same document.
+        val document = loadAnimeDocument(anime)
+        val updatedAnime = if (fetchDetails) refreshDetails(anime, document) else anime
+        val updatedEpisodes = if (fetchEpisodes) {
+            mergeEpisodes(parseEpisodes(updatedAnime, document))
+        } else {
+            episodes
+        }
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     // ============================ Video Links =============================
@@ -209,6 +277,16 @@ class ADKami : ConfigurableSource() {
     }
 
     // ============================ Helpers =============================
+
+    /**
+     * Analyse les épisodes d'une page de fiche déjà chargée.
+     *
+     * Séparé de [getEpisodeList] pour que [getAnimeEpisodeUpdate] réutilise la page lue pour les
+     * détails.
+     *
+     * @param anime fiche à laquelle rattacher l'épisode de repli quand la page n'en déclare aucun.
+     * @param document page de la fiche.
+     */
     private fun parseEpisodes(anime: SAnime, document: Document): List<SEpisode> {
         val episodes = mutableListOf<SEpisode>()
 
@@ -259,7 +337,7 @@ class ADKami : ConfigurableSource() {
         val rawName = a.text().trim()
         val lang = detectLanguage(rawName)
 
-        val parts = rawName.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val parts = rawName.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
         val typeStr = parts.getOrNull(0)?.uppercase() ?: ""
         val numStr = parts.getOrNull(1)?.trimStart('0')?.ifEmpty { "0" } ?: "1"
 
