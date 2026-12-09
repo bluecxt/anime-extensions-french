@@ -1,0 +1,468 @@
+{
+  "name": "AnimoFlix combined refresh",
+  "extension": "eu.kanade.tachiyomi.animeextension.fr.animoflix.AnimoFlix",
+  "tests": [
+    {
+      "name": "Four flag combinations",
+      "target": "GET_ANIME_EPISODE_UPDATE",
+      "input": {
+        "anime": {
+          "url": "/anime/tokyo-revengers/saison-1/",
+          "title": "Tokyo Revengers Saison 1"
+        },
+        "episodes": []
+      },
+      "contract": {
+        "noStub": true
+      },
+      "expected": {
+        "episodeUpdates": [
+          {
+            "fetchDetails": true,
+            "fetchEpisodes": true,
+            "anime": {
+              "url": "/anime/tokyo-revengers/saison-1/",
+              "title": "Tokyo Revengers Saison 1",
+              "artist": "LIDENFILMS, Pony Canyon, Kodansha, Sammy, AT-X, MBS, Ultra Super Pictures, STUDIO MAUSU, HI Production",
+              "author": "和久井健, 初見浩一, むとうやすゆき",
+              "description": "Date de sortie : 2021-04-11\n\nTakemichi Hanagaki n'a pas vraiment réussi sa vie. Il fait des petits boulots sans intérêt et lorsqu'il apprend que la seule petite amie qu'il ait jamais eu au collège, Hinata Tachibana, a été tuée par l'impitoyable gang Tokyo Manji-kai, il est anéanti. Le lendemain, toujours sous le choc, il est poussé sur les rails de la gare lors d'un mouvement de foule. Mais Takemichi ne meurt pas et quand il se réveille, il est revenu douze ans en arrière. Il va ainsi retrouver ses meilleures années, mais aussi tenter de sauver celle qui l'aime et prendre sa revanche sur la vie…",
+              "genre": "",
+              "status": 1,
+              "thumbnailUrl": "https://image.tmdb.org/t/p/w500/kzDHRAkFjeed0lJpjE1eKJDcowS.jpg",
+              "fetchType": "Episodes",
+              "seasonNumber": 1.0,
+              "initialized": false
+            },
+            "episodes": [
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-24/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-24/\"}",
+                "name": "Episode 24 - A Cry Baby",
+                "episodeNumber": 24.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/bQH23udylJmaQByLhUo7RMejQzX.jpg",
+                "summary": "Au rassemblement du Toman, Takemichi est surpris de voir Hanma figurer aux côtés de Chifuyu et Mikey. L'ancien membre de Walhalla fait alors une annonce inattendue…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-23/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-23/\"}",
+                "name": "Episode 23 - End of war",
+                "episodeNumber": 23.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/41Ocdf3HTe0iPAoR320PvKcW0EY.jpg",
+                "summary": "Le Bain de sang d'Halloween s'est conclu d'une manière désastreuse, avec une morte à déplorer et une arrestation. Alors que Takemichi se demande s'il a pu empêcher Kisaki de s'emparer du Toman, Draken l'invite chez lui pour lui parler en privé…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-22/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-22/\"}",
+                "name": "Episode 22 - One for all",
+                "episodeNumber": 22.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/qK25ayIJZKY0HTmBXGbHnbdJcCZ.jpg",
+                "summary": "Deux ans auparavant, Baji propose à ses amis de former leur propre gang. Ils se rendent au sanctuaire pour marquer le coup, et achètent un porte-bonheur bien particulier…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-21/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-21/\"}",
+                "name": "Episode 21 - One and only",
+                "episodeNumber": 21.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/AnrF7wDI5CvLXxQuFEH8CUfDCo0.jpg",
+                "summary": "En voyant Baji s'effondrer devant lui, Mikey devient fou de rage et s'en prend à Kazutora. Takemichi sera-t-il capable de changer une fois de plus le futur pour éviter que le Toman ne tombe entre les mains de Kisaki ?"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-20/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-20/\"}",
+                "name": "Episode 20 - Dead or Alive",
+                "episodeNumber": 20.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/1BwUPV4RHuxUVeQC1ZzOLuYMs5C.jpg",
+                "summary": "Mikey étant affaibli, les membres de Walhalla en profitent pour charger sur lui et s'en débarrasser pour de bon. Malheureusement, toutes les grosses pointures du Toman sont déjà prises en combat singulier, et personne ne semble pouvoir voler au secours de Mikey…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-19/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-19/\"}",
+                "name": "Episode 19 - Turn around",
+                "episodeNumber": 19.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/zvzHveT5QouqOUCCRmw6FcmgIzV.jpg",
+                "summary": "Au moment où le clash entre Walhalla et le Toman débute, Kazutora fonce sur Mikey pour l'affronter, tandis que Hanma tient à s'occuper personnellement de Draken. Alors que la mêlée générale fait rage, Takemichi semble effrayé et déboussolé par la bataille qui a lieu devant lui…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-18/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-18/\"}",
+                "name": "Episode 18 - Open Fire",
+                "episodeNumber": 18.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/wVdKa97ErBzEa2FbBuFpF6i2EUz.jpg",
+                "summary": "Takemichi a pour mission de convaincre Baji de revenir au Toman, mais ce dernier ne veut rien entendre. Il décide donc de rendre visite à Draken dans le futur, qui lui dévoile la tragédie qui a eu lieu lors du Bain de sang d'Halloween."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-17/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-17/\"}",
+                "name": "Episode 17 - No way",
+                "episodeNumber": 17.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/7xJjcQDAXp02UYtbqPaoDAWTxPJ.jpg",
+                "summary": "Après avoir appris le passé de Baji et Kazutora, Takemichi prend conscience qu'il sera impossible de convaincre Baji de revenir au Toman. Alors que tout espoir semble perdu, il fait la rencontre d'un membre de son gang qui lui proposera un marché intéressant. Cela permettra-t-il à Takemichi de se rapprocher de son objectif ?"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-16/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-16/\"}",
+                "name": "Episode 16 - Once upon a time",
+                "episodeNumber": 16.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/pQFZAaNPfOuEqMFdwzCJTFSDZ0l.jpg",
+                "summary": "Les membres fondateurs du Toman font une virée à Kanagawa après avoir fini de concevoir leurs premiers uniformes. Malheureusement, ils croisent le chemin d'un gang de jeunes motards de la région, et ces derniers semblent vouloir s'en prendre à la bécane de Mikey…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-15/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-15/\"}",
+                "name": "Episode 15 - No Pain, no gain",
+                "episodeNumber": 15.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/vhjIqpf7K75fAGIpH9PJVI8YKyP.jpg",
+                "summary": "Mikey a demandé à Takemichi de faire revenir Keisuke Baji, l'ancien chef de la 1re team du Toman. Alors que Takemichi cherche un moyen de convaincre Baji, un membre de Walhalla nommé Kazutora vient à sa rencontre pour l'inviter dans la planque de leur gang."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-14/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-14/\"}",
+                "name": "Episode 14 - Break up",
+                "episodeNumber": 14.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/vsELfbgRw3Ez7MvdjIEFAdvpJgb.jpg",
+                "summary": "Une cérémonie est organisée pour désigner le nouveau chef de la 3e team du Tokyo Manji. Malheureusement, Takemichi et la plupart des membres du Toman ne sont pas d'accord avec le choix de Mikey, et ne manqueront pas de le faire savoir…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-13/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-13/\"}",
+                "name": "Episode 13 - Odds and Ends",
+                "episodeNumber": 13.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/r7IfbXvxQ8NGmNdhJXquYtCqnje.jpg",
+                "summary": "Aux funérailles de Hinata, Takemichi annonce à Naoto qu'il refuse de baisser les bras. Il lui indique son désir de rencontrer Draken pour en apprendre plus sur ce qui s'est passé, et pouvoir ainsi éviter la mort de l'amour de sa vie."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-12/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-12/\"}",
+                "name": "Episode 12 - Revenge",
+                "episodeNumber": 12.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/5JjriIqwqK5i3BhGlyFDSOWA0EE.jpg",
+                "summary": "Après avoir sauvé Draken, Takemichi retourne dans le futur. Atsushi a réalisé son rêve de devenir coiffeur, et l'accident dans lequel Hina a perdu la vie n'a jamais eu lieu. Une fois qu'il retrouve Naoto, ce dernier lui dévoile que sa sœur est toujours en vie et décide de l'emmener lui rendre visite."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-11/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-11/\"}",
+                "name": "Episode 11 - Respect",
+                "episodeNumber": 11.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/1X0VRPm7hCzFxqD2r9X0owXNmtu.jpg",
+                "summary": "Takemichi et ses amis ont enfin réussi à se débarrasser de Kiyomasa et sa bande. Le héros pleurnichard accompagne alors Draken dans l'ambulance le menant à l'hôpital, mais l'état de santé de ce dernier se dégrade sur le trajet…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-10/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-10/\"}",
+                "name": "Episode 10 - Rerise",
+                "episodeNumber": 10.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/n6vwasg7CIjbAvtLIBwaMdSi7Dc.jpg",
+                "summary": "Draken a été poignardé par Kiyomasa lors d'une grande bagarre entre le gang Tokyo Manji et celui de Mœbius, dirigé par Shûji Hanma. Mikey se débat pour essayer de le sauver, mais Hanma l'empêche de l'approcher. Il n'a donc pas d'autre choix que de confier la vie de son ami à Takemichi."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-9/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-9/\"}",
+                "name": "Episode 9 - Revolt",
+                "episodeNumber": 9.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/4WYP6vds19yH7CqGvsLUhy51QfJ.jpg",
+                "summary": "Takemichi et Mitsuya se mettent à la poursuite de Peyan pour l'empêcher de s'en prendre à Draken. Ils atteignent alors le fameux parking dont parlait Naoto, mais étrangement, les choses ne semblent pas se produire comme le futur l'indiquait…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-8/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-8/\"}",
+                "name": "Episode 8 - Rechange",
+                "episodeNumber": 8.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/qNkYATNFMbApgvATdk2fU4w3zYa.jpg",
+                "summary": "Takemichi est furieux de voir Draken et Mikey se déchaîner devant chez lui et détruire ses précieux souvenirs les uns après les autres. Il confronte alors ses deux amis en leur disant leurs quatre vérités pour tenter de les réconcilier et éviter la mort de Draken."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-7/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-7/\"}",
+                "name": "Episode 7 - Revive",
+                "episodeNumber": 7.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/w0Ivwpsw4kc0kIhy9D23DTVqUSK.jpg",
+                "summary": "Takemichi retourne dans le passé et tente désespérément d'arrêter la guerre entre le gang Tokyo Manji et le gang Mœbius, mais Mikey et Pachin ne veulent rien savoir. C'est alors qu'Osanai et ses membres leur rendent une visite surprise, et Pachin ne manquera pas de régler ses comptes avec eux."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-6/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-6/\"}",
+                "name": "Episode 6 - Regret",
+                "episodeNumber": 6.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/6vC4aDuRfpHiyoNdqhW4KCWRYpz.jpg",
+                "summary": "Le meilleur ami de Pachin, le chef de la 3e team, a été attaqué par le gang Mœbius. Le Toman décide de le venger, mais le conflit avec Mœbius risque de causer la mort d'un de leurs membres... Takemichi décide donc de retourner dans le présent pour en apprendre plus de la bouche d'Osanai, le chef de Mœbius de l'époque."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-5/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-5/\"}",
+                "name": "Episode 5 - Releap",
+                "episodeNumber": 5.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/mR9h9yI9jr5n10QRpGw4deQStnD.jpg",
+                "summary": "En 2005, un conflit interne a éclaté entre la faction de Mikey et celle de Draken, causant la mort de ce dernier. Toutefois, Takemichi est convaincu que Mikey et Draken ne s'affronteraient jamais et retourne une nouvelle fois dans le passé pour en apprendre plus."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-4/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-4/\"}",
+                "name": "Episode 4 - Return",
+                "episodeNumber": 4.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/bJAhezqKrwaL14vnxZxISHR5ptk.jpg",
+                "summary": "Alors qu'il profite de sa vie de collégien et de sa copine de l'époque, Takemichi retourne malencontreusement dans le présent. Il explique alors à Naoto que Mikey ne peut pas être le criminel que la police recherche, et qu'il a besoin de lui parler pour en apprendre plus."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-3/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-3/\"}",
+                "name": "Episode 3 - Resolve",
+                "episodeNumber": 3.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/3egxb6LOeuuxOmtFJijFr9Va5h.jpg",
+                "summary": "De retour dans le passé, Takemichi décide de faire face à Kiyomasa pour avoir une chance de rencontrer Manjirô Sano et Tetta Kisaki. Alors qu'il se fait massacrer par Kiyomasa, une aide inattendue vient interrompre le combat…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-2/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-2/\"}",
+                "name": "Episode 2 - Resist",
+                "episodeNumber": 2.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/f0ZhZ7fc7kWafyugqHbX7CoWhfO.jpg",
+                "summary": "Naoto explique à Takemichi qu'il possède le pouvoir de retourner dans le passé, et qu'il connaît la façon de déclencher ce dernier. Il lui demande de retourner de nouveau 12 ans dans le passé pour empêcher deux personnes de se rencontrer."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-1/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-1/\"}",
+                "name": "Episode 1 - Reborn",
+                "episodeNumber": 1.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/6FcmZTXklg6ONMC11H0sqiMBpZ7.jpg",
+                "summary": "Takemichi Hanagaki est un jeune homme vivant de petits boulots. Un jour, il apprend à la télévision qu'un gang redoutable connu sous le nom de Tokyo Manji est responsable de la mort de son ex-petite amie, Hinata Tachibana. Perdu dans ses pensées, Takemichi rejoint le quai d'une gare où quelqu'un en profite pour le pousser devant un train sur la voie ferrée…"
+              }
+            ]
+          },
+          {
+            "fetchDetails": true,
+            "fetchEpisodes": false,
+            "anime": {
+              "url": "/anime/tokyo-revengers/saison-1/",
+              "title": "Tokyo Revengers Saison 1",
+              "artist": "LIDENFILMS, Pony Canyon, Kodansha, Sammy, AT-X, MBS, Ultra Super Pictures, STUDIO MAUSU, HI Production",
+              "author": "和久井健, 初見浩一, むとうやすゆき",
+              "description": "Date de sortie : 2021-04-11\n\nTakemichi Hanagaki n'a pas vraiment réussi sa vie. Il fait des petits boulots sans intérêt et lorsqu'il apprend que la seule petite amie qu'il ait jamais eu au collège, Hinata Tachibana, a été tuée par l'impitoyable gang Tokyo Manji-kai, il est anéanti. Le lendemain, toujours sous le choc, il est poussé sur les rails de la gare lors d'un mouvement de foule. Mais Takemichi ne meurt pas et quand il se réveille, il est revenu douze ans en arrière. Il va ainsi retrouver ses meilleures années, mais aussi tenter de sauver celle qui l'aime et prendre sa revanche sur la vie…",
+              "genre": "",
+              "status": 1,
+              "thumbnailUrl": "https://image.tmdb.org/t/p/w500/kzDHRAkFjeed0lJpjE1eKJDcowS.jpg",
+              "fetchType": "Episodes",
+              "seasonNumber": 1.0,
+              "initialized": false
+            }
+          },
+          {
+            "fetchDetails": false,
+            "fetchEpisodes": true,
+            "anime": {
+              "url": "/anime/tokyo-revengers/saison-1/",
+              "title": "Tokyo Revengers Saison 1",
+              "fetchType": "Episodes",
+              "seasonNumber": -1.0,
+              "initialized": false
+            },
+            "episodes": [
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-24/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-24/\"}",
+                "name": "Episode 24 - A Cry Baby",
+                "episodeNumber": 24.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/bQH23udylJmaQByLhUo7RMejQzX.jpg",
+                "summary": "Au rassemblement du Toman, Takemichi est surpris de voir Hanma figurer aux côtés de Chifuyu et Mikey. L'ancien membre de Walhalla fait alors une annonce inattendue…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-23/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-23/\"}",
+                "name": "Episode 23 - End of war",
+                "episodeNumber": 23.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/41Ocdf3HTe0iPAoR320PvKcW0EY.jpg",
+                "summary": "Le Bain de sang d'Halloween s'est conclu d'une manière désastreuse, avec une morte à déplorer et une arrestation. Alors que Takemichi se demande s'il a pu empêcher Kisaki de s'emparer du Toman, Draken l'invite chez lui pour lui parler en privé…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-22/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-22/\"}",
+                "name": "Episode 22 - One for all",
+                "episodeNumber": 22.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/qK25ayIJZKY0HTmBXGbHnbdJcCZ.jpg",
+                "summary": "Deux ans auparavant, Baji propose à ses amis de former leur propre gang. Ils se rendent au sanctuaire pour marquer le coup, et achètent un porte-bonheur bien particulier…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-21/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-21/\"}",
+                "name": "Episode 21 - One and only",
+                "episodeNumber": 21.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/AnrF7wDI5CvLXxQuFEH8CUfDCo0.jpg",
+                "summary": "En voyant Baji s'effondrer devant lui, Mikey devient fou de rage et s'en prend à Kazutora. Takemichi sera-t-il capable de changer une fois de plus le futur pour éviter que le Toman ne tombe entre les mains de Kisaki ?"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-20/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-20/\"}",
+                "name": "Episode 20 - Dead or Alive",
+                "episodeNumber": 20.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/1BwUPV4RHuxUVeQC1ZzOLuYMs5C.jpg",
+                "summary": "Mikey étant affaibli, les membres de Walhalla en profitent pour charger sur lui et s'en débarrasser pour de bon. Malheureusement, toutes les grosses pointures du Toman sont déjà prises en combat singulier, et personne ne semble pouvoir voler au secours de Mikey…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-19/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-19/\"}",
+                "name": "Episode 19 - Turn around",
+                "episodeNumber": 19.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/zvzHveT5QouqOUCCRmw6FcmgIzV.jpg",
+                "summary": "Au moment où le clash entre Walhalla et le Toman débute, Kazutora fonce sur Mikey pour l'affronter, tandis que Hanma tient à s'occuper personnellement de Draken. Alors que la mêlée générale fait rage, Takemichi semble effrayé et déboussolé par la bataille qui a lieu devant lui…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-18/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-18/\"}",
+                "name": "Episode 18 - Open Fire",
+                "episodeNumber": 18.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/wVdKa97ErBzEa2FbBuFpF6i2EUz.jpg",
+                "summary": "Takemichi a pour mission de convaincre Baji de revenir au Toman, mais ce dernier ne veut rien entendre. Il décide donc de rendre visite à Draken dans le futur, qui lui dévoile la tragédie qui a eu lieu lors du Bain de sang d'Halloween."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-17/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-17/\"}",
+                "name": "Episode 17 - No way",
+                "episodeNumber": 17.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/7xJjcQDAXp02UYtbqPaoDAWTxPJ.jpg",
+                "summary": "Après avoir appris le passé de Baji et Kazutora, Takemichi prend conscience qu'il sera impossible de convaincre Baji de revenir au Toman. Alors que tout espoir semble perdu, il fait la rencontre d'un membre de son gang qui lui proposera un marché intéressant. Cela permettra-t-il à Takemichi de se rapprocher de son objectif ?"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-16/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-16/\"}",
+                "name": "Episode 16 - Once upon a time",
+                "episodeNumber": 16.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/pQFZAaNPfOuEqMFdwzCJTFSDZ0l.jpg",
+                "summary": "Les membres fondateurs du Toman font une virée à Kanagawa après avoir fini de concevoir leurs premiers uniformes. Malheureusement, ils croisent le chemin d'un gang de jeunes motards de la région, et ces derniers semblent vouloir s'en prendre à la bécane de Mikey…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-15/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-15/\"}",
+                "name": "Episode 15 - No Pain, no gain",
+                "episodeNumber": 15.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/vhjIqpf7K75fAGIpH9PJVI8YKyP.jpg",
+                "summary": "Mikey a demandé à Takemichi de faire revenir Keisuke Baji, l'ancien chef de la 1re team du Toman. Alors que Takemichi cherche un moyen de convaincre Baji, un membre de Walhalla nommé Kazutora vient à sa rencontre pour l'inviter dans la planque de leur gang."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-14/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-14/\"}",
+                "name": "Episode 14 - Break up",
+                "episodeNumber": 14.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/vsELfbgRw3Ez7MvdjIEFAdvpJgb.jpg",
+                "summary": "Une cérémonie est organisée pour désigner le nouveau chef de la 3e team du Tokyo Manji. Malheureusement, Takemichi et la plupart des membres du Toman ne sont pas d'accord avec le choix de Mikey, et ne manqueront pas de le faire savoir…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-13/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-13/\"}",
+                "name": "Episode 13 - Odds and Ends",
+                "episodeNumber": 13.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/r7IfbXvxQ8NGmNdhJXquYtCqnje.jpg",
+                "summary": "Aux funérailles de Hinata, Takemichi annonce à Naoto qu'il refuse de baisser les bras. Il lui indique son désir de rencontrer Draken pour en apprendre plus sur ce qui s'est passé, et pouvoir ainsi éviter la mort de l'amour de sa vie."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-12/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-12/\"}",
+                "name": "Episode 12 - Revenge",
+                "episodeNumber": 12.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/5JjriIqwqK5i3BhGlyFDSOWA0EE.jpg",
+                "summary": "Après avoir sauvé Draken, Takemichi retourne dans le futur. Atsushi a réalisé son rêve de devenir coiffeur, et l'accident dans lequel Hina a perdu la vie n'a jamais eu lieu. Une fois qu'il retrouve Naoto, ce dernier lui dévoile que sa sœur est toujours en vie et décide de l'emmener lui rendre visite."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-11/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-11/\"}",
+                "name": "Episode 11 - Respect",
+                "episodeNumber": 11.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/1X0VRPm7hCzFxqD2r9X0owXNmtu.jpg",
+                "summary": "Takemichi et ses amis ont enfin réussi à se débarrasser de Kiyomasa et sa bande. Le héros pleurnichard accompagne alors Draken dans l'ambulance le menant à l'hôpital, mais l'état de santé de ce dernier se dégrade sur le trajet…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-10/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-10/\"}",
+                "name": "Episode 10 - Rerise",
+                "episodeNumber": 10.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/n6vwasg7CIjbAvtLIBwaMdSi7Dc.jpg",
+                "summary": "Draken a été poignardé par Kiyomasa lors d'une grande bagarre entre le gang Tokyo Manji et celui de Mœbius, dirigé par Shûji Hanma. Mikey se débat pour essayer de le sauver, mais Hanma l'empêche de l'approcher. Il n'a donc pas d'autre choix que de confier la vie de son ami à Takemichi."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-9/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-9/\"}",
+                "name": "Episode 9 - Revolt",
+                "episodeNumber": 9.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/4WYP6vds19yH7CqGvsLUhy51QfJ.jpg",
+                "summary": "Takemichi et Mitsuya se mettent à la poursuite de Peyan pour l'empêcher de s'en prendre à Draken. Ils atteignent alors le fameux parking dont parlait Naoto, mais étrangement, les choses ne semblent pas se produire comme le futur l'indiquait…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-8/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-8/\"}",
+                "name": "Episode 8 - Rechange",
+                "episodeNumber": 8.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/qNkYATNFMbApgvATdk2fU4w3zYa.jpg",
+                "summary": "Takemichi est furieux de voir Draken et Mikey se déchaîner devant chez lui et détruire ses précieux souvenirs les uns après les autres. Il confronte alors ses deux amis en leur disant leurs quatre vérités pour tenter de les réconcilier et éviter la mort de Draken."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-7/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-7/\"}",
+                "name": "Episode 7 - Revive",
+                "episodeNumber": 7.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/w0Ivwpsw4kc0kIhy9D23DTVqUSK.jpg",
+                "summary": "Takemichi retourne dans le passé et tente désespérément d'arrêter la guerre entre le gang Tokyo Manji et le gang Mœbius, mais Mikey et Pachin ne veulent rien savoir. C'est alors qu'Osanai et ses membres leur rendent une visite surprise, et Pachin ne manquera pas de régler ses comptes avec eux."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-6/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-6/\"}",
+                "name": "Episode 6 - Regret",
+                "episodeNumber": 6.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/6vC4aDuRfpHiyoNdqhW4KCWRYpz.jpg",
+                "summary": "Le meilleur ami de Pachin, le chef de la 3e team, a été attaqué par le gang Mœbius. Le Toman décide de le venger, mais le conflit avec Mœbius risque de causer la mort d'un de leurs membres... Takemichi décide donc de retourner dans le présent pour en apprendre plus de la bouche d'Osanai, le chef de Mœbius de l'époque."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-5/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-5/\"}",
+                "name": "Episode 5 - Releap",
+                "episodeNumber": 5.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/mR9h9yI9jr5n10QRpGw4deQStnD.jpg",
+                "summary": "En 2005, un conflit interne a éclaté entre la faction de Mikey et celle de Draken, causant la mort de ce dernier. Toutefois, Takemichi est convaincu que Mikey et Draken ne s'affronteraient jamais et retourne une nouvelle fois dans le passé pour en apprendre plus."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-4/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-4/\"}",
+                "name": "Episode 4 - Return",
+                "episodeNumber": 4.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/bJAhezqKrwaL14vnxZxISHR5ptk.jpg",
+                "summary": "Alors qu'il profite de sa vie de collégien et de sa copine de l'époque, Takemichi retourne malencontreusement dans le présent. Il explique alors à Naoto que Mikey ne peut pas être le criminel que la police recherche, et qu'il a besoin de lui parler pour en apprendre plus."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-3/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-3/\"}",
+                "name": "Episode 3 - Resolve",
+                "episodeNumber": 3.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/3egxb6LOeuuxOmtFJijFr9Va5h.jpg",
+                "summary": "De retour dans le passé, Takemichi décide de faire face à Kiyomasa pour avoir une chance de rencontrer Manjirô Sano et Tetta Kisaki. Alors qu'il se fait massacrer par Kiyomasa, une aide inattendue vient interrompre le combat…"
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-2/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-2/\"}",
+                "name": "Episode 2 - Resist",
+                "episodeNumber": 2.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/f0ZhZ7fc7kWafyugqHbX7CoWhfO.jpg",
+                "summary": "Naoto explique à Takemichi qu'il possède le pouvoir de retourner dans le passé, et qu'il connaît la façon de déclencher ce dernier. Il lui demande de retourner de nouveau 12 ans dans le passé pour empêcher deux personnes de se rencontrer."
+              },
+              {
+                "url": "{\"VOSTFR\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vostfr/episode-1/\",\"VF\":\"https://animoflix.to/anime/tokyo-revengers/saison-1/vf/episode-1/\"}",
+                "name": "Episode 1 - Reborn",
+                "episodeNumber": 1.0,
+                "scanlator": "VOSTFR, VF",
+                "thumbnailUrl": "https://image.tmdb.org/t/p/w500/6FcmZTXklg6ONMC11H0sqiMBpZ7.jpg",
+                "summary": "Takemichi Hanagaki est un jeune homme vivant de petits boulots. Un jour, il apprend à la télévision qu'un gang redoutable connu sous le nom de Tokyo Manji est responsable de la mort de son ex-petite amie, Hinata Tachibana. Perdu dans ses pensées, Takemichi rejoint le quai d'une gare où quelqu'un en profite pour le pousser devant un train sur la voie ferrée…"
+              }
+            ]
+          },
+          {
+            "fetchDetails": false,
+            "fetchEpisodes": false,
+            "anime": {
+              "url": "/anime/tokyo-revengers/saison-1/",
+              "title": "Tokyo Revengers Saison 1",
+              "fetchType": "Episodes",
+              "seasonNumber": -1.0,
+              "initialized": false
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

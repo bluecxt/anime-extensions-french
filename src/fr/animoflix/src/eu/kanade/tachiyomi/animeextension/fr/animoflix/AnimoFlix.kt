@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.GET
@@ -33,6 +34,9 @@ import org.jsoup.nodes.Document
 /** Sentinelles de saison utilisées par le core : film et OVA. */
 private const val SEASON_SENTINEL_MOVIE = -2.0
 private const val SEASON_SENTINEL_OVA = -3.0
+
+/** Titre d'épisode réduit à « Episode N », sans libellé propre. */
+private val EPISODE_NUMBER_TITLE_REGEX = Regex("""(?i)^Episode\s*\d+$""")
 
 class AnimoFlix : ConfigurableSource() {
     override val supportsRelatedAnime: Boolean = false
@@ -244,10 +248,31 @@ class AnimoFlix : ConfigurableSource() {
         val response = client.newCall(GET(url.toString(), headers)).awaitSuccess()
         return parseCatalogueAjaxResponse(response, page)
     }
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime {
-        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
-        val document = response.useAsJsoup()
 
+    /**
+     * Charge la page d'une œuvre.
+     *
+     * Détails et liste d'épisodes lisent la même page : [getAnimeEpisodeUpdate] la charge donc
+     * une seule fois pour les deux.
+     *
+     * @param anime fiche dont l'URL relative désigne la page à charger.
+     * @return le document de la page, détaché de la réponse HTTP.
+     */
+    private suspend fun loadWorkPage(anime: SAnime): Document {
+        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
+        return response.useAsJsoup()
+    }
+
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = applyDetails(anime, loadWorkPage(anime))
+
+    /**
+     * Applique à une fiche les métadonnées de sa page déjà chargée.
+     *
+     * @param anime fiche mise à jour sur place.
+     * @param document page de l'œuvre, telle que renvoyée par [loadWorkPage].
+     * @return la fiche mise à jour.
+     */
+    private suspend fun applyDetails(anime: SAnime, document: Document): SAnime {
         val fullTitle = document.selectFirst("h1.hero-title, h1.anime-title-pro, h1")?.text() ?: anime.title
         val sSegment = anime.url.trim('/').split("/").lastOrNull() ?: ""
         val sName = if (sSegment.contains("saison", true) || sSegment.contains("season", true)) sSegment else fullTitle
@@ -302,9 +327,20 @@ class AnimoFlix : ConfigurableSource() {
     }
 
     // ================== Episodes ==================
-    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> {
-        val response = client.newCall(GET("$baseUrl${anime.url}", headers)).awaitSuccess()
-        val document = response.useAsJsoup()
+    override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = parseEpisodes(anime, loadWorkPage(anime))
+
+    /**
+     * Construit la liste d'épisodes depuis une page d'œuvre déjà chargée.
+     *
+     * Deux formes de page coexistent : la page de saison, qui porte ses cartes d'épisodes, et la
+     * page hub, qui ne porte que la grille des saisons — chacune est alors chargée, en parallèle,
+     * puis analysée comme une page de saison.
+     *
+     * @param anime fiche fournissant l'URL et le titre de repli.
+     * @param document page de l'œuvre, telle que renvoyée par [loadWorkPage].
+     * @return les épisodes du plus récent au plus ancien.
+     */
+    private suspend fun parseEpisodes(anime: SAnime, document: Document): List<SEpisode> {
         val episodeCards = document.select("a.sw-ep-card, a.episode-card")
         val seasonCards = document.select(".seasons-grid a.season-card")
 
@@ -328,6 +364,32 @@ class AnimoFlix : ConfigurableSource() {
             val baseTitle = document.selectFirst("h1.hero-title, h1.anime-title-pro, h1")?.text() ?: anime.title
             parseEpisodesFromSeasonPage(document, sSegment, totalSeasons, baseTitle, anime.url).asReversed()
         }
+    }
+
+    /**
+     * Rafraîchit en une seule lecture d'épisodes et de détails (extensions-lib 17).
+     *
+     * Les deux méthodes lisent la même page d'œuvre : elle n'est chargée qu'une fois dès que l'un
+     * des deux drapeaux est vrai, et pas du tout quand les deux sont faux.
+     *
+     * @param anime fiche à rafraîchir ; laissée intacte quand [fetchDetails] est faux.
+     * @param episodes épisodes déjà connus, renvoyés tels quels quand [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     * @return la fiche et les épisodes rafraîchis selon les drapeaux.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate {
+        if (!fetchDetails && !fetchEpisodes) return SAnimeEpisodeUpdate(anime, episodes)
+
+        val document = loadWorkPage(anime)
+        val updatedAnime = if (fetchDetails) applyDetails(anime, document) else anime
+        val updatedEpisodes = if (fetchEpisodes) parseEpisodes(updatedAnime, document) else episodes
+        return SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     private suspend fun parseEpisodesFromSeasonPage(document: Document, seasonName: String, totalSeasons: Int, animeTitle: String, animeUrl: String): List<SEpisode> {
@@ -413,7 +475,7 @@ class AnimoFlix : ConfigurableSource() {
         }
     }
 
-    private fun formatEpisodeDisplayName(siteEpTitle: String, epNum: Float, tmdbName: String?): String = if (siteEpTitle.matches(Regex("(?i)^Episode\\s*\\d+$")) || siteEpTitle.isBlank()) {
+    private fun formatEpisodeDisplayName(siteEpTitle: String, epNum: Float, tmdbName: String?): String = if (siteEpTitle.matches(EPISODE_NUMBER_TITLE_REGEX) || siteEpTitle.isBlank()) {
         if (tmdbName != null) "Episode ${epNum.toInt()} - $tmdbName" else "Episode ${epNum.toInt()}"
     } else {
         if (siteEpTitle.contains("Episode", true)) siteEpTitle else "Episode ${epNum.toInt()} - $siteEpTitle"
