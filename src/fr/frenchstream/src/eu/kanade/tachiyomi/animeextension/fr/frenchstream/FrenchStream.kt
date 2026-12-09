@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.AnimesPage
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SAnimeEpisodeUpdate
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import fr.bluecxt.core.FRENCHSTREAM_LOG
@@ -85,40 +86,118 @@ class FrenchStream :
     }
 
     // ============================== Anime Details ===============================
-    override suspend fun getAnimeDetails(anime: SAnime): SAnime = DetailsItemDto.from(client.get("$baseUrl/index.php?newsid=${anime.url}").useAsJsoup()).populate(anime)
+    override suspend fun getAnimeDetails(anime: SAnime): SAnime = loadDetails(anime).populate(anime)
+
+    /**
+     * Charge les métadonnées d'une fiche depuis sa page `newsid`.
+     *
+     * Séparé de [getAnimeDetails] pour que [getAnimeEpisodeUpdate] puisse demander la fiche et les
+     * épisodes en même temps : les deux vivent sur des endpoints distincts.
+     *
+     * @param anime fiche à charger.
+     */
+    private suspend fun loadDetails(anime: SAnime): DetailsItemDto = DetailsItemDto.from(client.get("$baseUrl/index.php?newsid=${anime.url}").useAsJsoup())
 
     // ============================== Episodes ===============================
     override suspend fun getEpisodeList(anime: SAnime): List<SEpisode> = coroutineScope {
         val mediaId = anime.url
 
-        val movieDeferred = async {
-            runCatchingCancellable {
-                val movieDto: MovieDto = client.get("$baseUrl/engine/ajax/film_api.php?id=$mediaId", headers).parseAs()
-                movieDto.takeIf { it.error == null }
-            }.getOrNull()
-        }
-        val seriesDeferred = async {
-            runCatchingCancellable {
-                val seriesDto: SeriesDataDto = client.get("$baseUrl/static/series/$mediaId.js", headers).parseAs()
-                seriesDto.takeIf { it.allEpisodes.isNotEmpty() }
-            }.getOrNull()
-        }
+        val movieDeferred = async { loadMovie(mediaId) }
+        val seriesDeferred = async { loadSeries(mediaId) }
 
-        val seriesEpisodes = seriesDeferred.await()
-        val movieEpisodes = movieDeferred.await()
+        buildEpisodes(anime, mediaId, seriesDeferred.await(), movieDeferred.await())
+    }
 
+    /**
+     * Charge la fiche « série » d'une œuvre : son script d'épisodes, ou `null` quand l'œuvre n'en
+     * a pas (film, ou script absent).
+     *
+     * @param mediaId identifiant de l'œuvre sur le site.
+     */
+    private suspend fun loadSeries(mediaId: String): SeriesDataDto? = runCatchingCancellable {
+        val seriesDto: SeriesDataDto = client.get("$baseUrl/static/series/$mediaId.js", headers).parseAs()
+        seriesDto.takeIf { it.allEpisodes.isNotEmpty() }
+    }.getOrNull()
+
+    /**
+     * Charge la fiche « film » d'une œuvre, ou `null` quand le site la refuse.
+     *
+     * C'est aussi la source du `tmdbId` qui complète les séries au script incomplet.
+     *
+     * @param mediaId identifiant de l'œuvre sur le site.
+     */
+    private suspend fun loadMovie(mediaId: String): MovieDto? = runCatchingCancellable {
+        val movieDto: MovieDto = client.get("$baseUrl/engine/ajax/film_api.php?id=$mediaId", headers).parseAs()
+        movieDto.takeIf { it.error == null }
+    }.getOrNull()
+
+    /**
+     * Construit la liste d'épisodes à partir des deux fiches déjà chargées.
+     *
+     * @param anime fiche de l'œuvre, lue pour son titre (saison à compléter).
+     * @param mediaId identifiant de l'œuvre sur le site.
+     * @param seriesEpisodes fiche « série », `null` quand l'œuvre n'en a pas.
+     * @param movieEpisodes fiche « film », `null` quand le site la refuse.
+     */
+    private suspend fun buildEpisodes(
+        anime: SAnime,
+        mediaId: String,
+        seriesEpisodes: SeriesDataDto?,
+        movieEpisodes: MovieDto?,
+    ): List<SEpisode> {
         Log.d(FRENCHSTREAM_LOG, "incompleteEpisodeData = ${seriesEpisodes?.incompleteEpisodeData}")
         if (seriesEpisodes?.incompleteEpisodeData ?: false) {
             fillingMissingData(
                 seriesEpisodes.toEpisodeList(mediaId),
                 movieEpisodes?.meta?.tmdbId,
                 anime.title,
-            )?.run { return@coroutineScope this }
+            )?.let { return it }
         }
 
-        seriesEpisodes?.toEpisodeList(mediaId)
+        return seriesEpisodes?.toEpisodeList(mediaId)
             ?: movieEpisodes?.toEpisodeList(mediaId)
             ?: emptyList()
+    }
+
+    // ================== Combined details and episodes refresh ==================
+
+    /**
+     * Rafraîchissement combiné des détails et des épisodes (API v17).
+     *
+     * La fiche, le script de série et la fiche de film vivent sur trois endpoints distincts :
+     * aucun document n'est partageable, mais les trois requêtes sont indépendantes et partent donc
+     * ensemble au lieu de s'enchaîner. Le découpage reste celui de [getAnimeDetails] puis
+     * [getEpisodeList] : les épisodes sont construits après que la fiche a été appliquée, comme le
+     * faisait le pont générique, et les drapeaux sont respectés strictement :
+     *  - les deux à `false` : les arguments sont renvoyés tels quels, sans aucune requête ;
+     *  - [fetchDetails] à `false` : la fiche fournie est renvoyée intacte ;
+     *  - [fetchEpisodes] à `false` : la liste fournie est renvoyée telle quelle.
+     *
+     * @param anime fiche à rafraîchir.
+     * @param episodes épisodes déjà connus, renvoyés tels quels si [fetchEpisodes] est faux.
+     * @param fetchDetails demande les métadonnées de la fiche.
+     * @param fetchEpisodes demande la liste des épisodes.
+     */
+    override suspend fun getAnimeEpisodeUpdate(
+        anime: SAnime,
+        episodes: List<SEpisode>,
+        fetchDetails: Boolean,
+        fetchEpisodes: Boolean,
+    ): SAnimeEpisodeUpdate = coroutineScope {
+        if (!fetchDetails && !fetchEpisodes) return@coroutineScope SAnimeEpisodeUpdate(anime, episodes)
+
+        val mediaId = anime.url
+        val detailsDeferred = if (fetchDetails) async { loadDetails(anime) } else null
+        val seriesDeferred = if (fetchEpisodes) async { loadSeries(mediaId) } else null
+        val movieDeferred = if (fetchEpisodes) async { loadMovie(mediaId) } else null
+
+        val updatedAnime = detailsDeferred?.await()?.populate(anime) ?: anime
+        val updatedEpisodes = if (seriesDeferred != null && movieDeferred != null) {
+            buildEpisodes(updatedAnime, mediaId, seriesDeferred.await(), movieDeferred.await())
+        } else {
+            episodes
+        }
+        SAnimeEpisodeUpdate(updatedAnime, updatedEpisodes)
     }
 
     private suspend fun fillingMissingData(

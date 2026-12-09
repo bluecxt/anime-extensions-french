@@ -1,0 +1,98 @@
+{
+    "name": "French Stream combined refresh",
+    "extension": "eu.kanade.tachiyomi.animeextension.fr.frenchstream.FrenchStream",
+    "tests": [
+        {
+            "name": "Four flag combinations",
+            "target": "GET_ANIME_EPISODE_UPDATE",
+            "input": {
+                "anime": {
+                    "url": "15113686",
+                    "title": "One Piece Film - Red (2022)"
+                },
+                "episodes": []
+            },
+            "contract": {
+                "noStub": true
+            },
+            "expected": {
+                "episodeUpdates": [
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "15113686",
+                            "title": "One Piece Film - Red (2022)",
+                            "artist": "Mayumi Tanaka, Kazuya Nakai, Shuichi Ikeda, Kaori Nazuka, Akemi Okamura, Kappei Yamaguchi, Hiroaki Hirata, Ikue Otani",
+                            "author": "Goro Taniguchi",
+                            "description": "Date de sortie : 2022\nLuffy et son équipage s’apprêtent à assister à un festival de musique attendu avec impatience. La chanteuse la plus populaire du monde, Uta, va monter sur scène pour la première fois. Celle qui n’est autre que la fille du légendaire pirate Shanks Le Roux va révéler la puissance exceptionnelle de sa voix qui pourrait bien changer le monde…",
+                            "genre": "Animation, Aventure, Action, Fantastique",
+                            "status": 2,
+                            "thumbnailUrl": "https://image.tmdb.org/t/p/w400/ogDXuVkO92GcETZfSofXXemw7gb.jpg",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        },
+                        "episodes": [
+                            {
+                                "url": "{\n    \"mediaId\": \"15113686\",\n    \"epNum\": \"-1\",\n    \"langs\": [\n        \"VF\"\n    ]\n}",
+                                "name": "Film",
+                                "episodeNumber": 1.0,
+                                "scanlator": "VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w400/ogDXuVkO92GcETZfSofXXemw7gb.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": true,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "15113686",
+                            "title": "One Piece Film - Red (2022)",
+                            "artist": "Mayumi Tanaka, Kazuya Nakai, Shuichi Ikeda, Kaori Nazuka, Akemi Okamura, Kappei Yamaguchi, Hiroaki Hirata, Ikue Otani",
+                            "author": "Goro Taniguchi",
+                            "description": "Date de sortie : 2022\nLuffy et son équipage s’apprêtent à assister à un festival de musique attendu avec impatience. La chanteuse la plus populaire du monde, Uta, va monter sur scène pour la première fois. Celle qui n’est autre que la fille du légendaire pirate Shanks Le Roux va révéler la puissance exceptionnelle de sa voix qui pourrait bien changer le monde…",
+                            "genre": "Animation, Aventure, Action, Fantastique",
+                            "status": 2,
+                            "thumbnailUrl": "https://image.tmdb.org/t/p/w400/ogDXuVkO92GcETZfSofXXemw7gb.jpg",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        }
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": true,
+                        "anime": {
+                            "url": "15113686",
+                            "title": "One Piece Film - Red (2022)",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        },
+                        "episodes": [
+                            {
+                                "url": "{\n    \"mediaId\": \"15113686\",\n    \"epNum\": \"-1\",\n    \"langs\": [\n        \"VF\"\n    ]\n}",
+                                "name": "Film",
+                                "episodeNumber": 1.0,
+                                "scanlator": "VF",
+                                "thumbnailUrl": "https://image.tmdb.org/t/p/w400/ogDXuVkO92GcETZfSofXXemw7gb.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "fetchDetails": false,
+                        "fetchEpisodes": false,
+                        "anime": {
+                            "url": "15113686",
+                            "title": "One Piece Film - Red (2022)",
+                            "fetchType": "Episodes",
+                            "seasonNumber": -1.0,
+                            "initialized": false
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}
