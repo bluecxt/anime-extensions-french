@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 from zipfile import ZipFile
 
+import index_pb
+
 PACKAGE_NAME_REGEX = re.compile(r"package: name='([^']+)'")
 VERSION_CODE_REGEX = re.compile(r"versionCode='([^']+)'")
 VERSION_NAME_REGEX = re.compile(r"versionName='([^']+)'")
@@ -153,17 +155,42 @@ if repo_name:
     channel = os.environ.get("CHANNEL", "dev")
     short_name = os.environ.get("SHORT_NAME", "repo")
     author = os.environ.get("AUTHOR", "bluecxt")
-    icon_url = f"https://bluecxt.github.io/anime-extensions-french/{channel}/icon.png"
+    base_url = os.environ.get(
+        "REPO_BASE_URL",
+        f"https://bluecxt.github.io/anime-extensions-french/{channel}",
+    )
+    website = "https://github.com/bluecxt/anime-extensions-french"
+    store_meta = index_pb.StoreMeta(
+        name=repo_name,
+        badge_label=short_name,
+        signing_key=signing_fingerprint,
+        website=website,
+        base_url=base_url,
+        discord=os.environ.get("DISCORD_URL"),
+    )
     repo_json_data = {
         "meta": {
             "name": repo_name,
             "shortName": short_name,
-            "website": "https://github.com/bluecxt/anime-extensions-french",
+            "website": website,
             "signingKeyFingerprint": signing_fingerprint,
-            "iconUrl": icon_url,
+            "iconUrl": f"{base_url}/icon.png",
             "author": author,
         }
     }
+
+    # Store v2: index.pb (protobuf) and its index.json twin, generated from the
+    # same rows as index.min.json. index.min.json stays the legacy entry point.
+    store = index_pb.build_index(store_meta, index_min_data)
+    pb_path, json_path = index_pb.write_store(store, REPO_DIR)
+    repo_json_data["index_v2"] = f"{base_url}/{index_pb.STORE_INDEX_PB}"
+
     with REPO_DIR.joinpath("repo.json").open("w", encoding="utf-8") as repo_file:
         json.dump(repo_json_data, repo_file, ensure_ascii=False, separators=(",", ":"))
+    print(
+        f"Successfully generated {pb_path.name} ({pb_path.stat().st_size} bytes, "
+        f"{len(store.extensions)} extensions) and {json_path.name}"
+    )
     print(f"Successfully generated repo.json with fingerprint: {signing_fingerprint}")
+else:
+    print("REPO_NAME is not set: skipped the v2 store (index.pb/index.json)")
