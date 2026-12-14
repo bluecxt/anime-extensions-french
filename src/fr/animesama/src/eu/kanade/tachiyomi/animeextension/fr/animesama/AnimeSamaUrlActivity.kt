@@ -10,7 +10,7 @@ import android.util.Log
 import kotlin.system.exitProcess
 
 /**
- * Entry point for `https://anime-sama.to/catalogue/<item>` links opened from a browser.
+ * Entry point for `https://anime-sama.tv/catalogue/<item>` links opened from a browser.
  *
  * The activity does nothing but forward the intent to the main Aniyomi process as a targeted
  * search, then finishes immediately.
