@@ -2,7 +2,7 @@
 <resources>
     <!-- Common preferences -->
     <string name="pref_base_url_title">URL de base</string>
-    <string name="pref_base_url_summary">URL actuelle %1$s</string>
+    <string name="pref_base_url_summary">URL actuelle %1$s | vider pour réinitialiser</string>
     <string name="pref_base_url_invalid">L\'URL doit être valide (ex: https://example.com)</string>
     <string name="pref_base_url_invalid_end_with_slash">L\'URL ne doit pas finir par /</string>
     <string name="pref_voices_title">Préférence des voix</string>
