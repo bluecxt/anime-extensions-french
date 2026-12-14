@@ -8,7 +8,7 @@ Ce document récapitule l'ensemble des modules d'extensions du dépôt **anime-e
 
 | Extension | Domaine par Défaut | Type de Contenu | Format / Protocole Source | Fournisseur Principal | Enrichissement Métadonnées | Épisodes (Images / Résumés) | Spécificités Techniques |
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Anime-Sama** | `anime-sama.to` | Animes | **Hybride HTML + JS Scripts** (`episodes.js`) | Site | **TVDB v4** + TMDB | TVDB | Scraping des variables JS `epsArray`, fallback Legacy URL automatique, détection saisons/OAV |
+| **Anime-Sama** | `anime-sama.tv` | Animes | **Hybride HTML + JS Scripts** (`episodes.js`) | Site | **TVDB v4** + TMDB | TVDB | Scraping des variables JS `epsArray`, fallback Legacy URL automatique, détection saisons/OAV |
 | **Anime-Sama (FAN)** | `animesama.co` | Animes | **Scraping HTML Jsoup** | Site | **TMDB** | TMDB | Source miroir de secours, sélecteurs DOM directs |
 | **ADKami** | `hentai.adkami.com` | Hentai / Adulte | **Scraping HTML Jsoup** | Site | **Self** | Non | Catalogue adulte +18 exhaustif, navigation DOM |
 | **AnimoFlix** | `animoflix.to` | Animes & Cartoons | **API AJAX JSON** (`/catalogue/?ajax=1`) | Site | **TMDB** | TMDB | Support des cartoons et séries d'animation, JSON pour le catalogue |

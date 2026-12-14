@@ -26,7 +26,7 @@ jobs:
           cd repo
 
           COMMITS=$(git log --since="7 days ago" --oneline -- lib/)
-          DIFF_FILES=$(git log --since="7 days ago" --name-only --pretty=format:"" -- lib/ | sort -u | grep -v '^$')
+          DIFF_FILES=$(git log --since="7 days ago" --name-only --pretty=format:"" -- lib/ | sort -u | sed '/^$/d')
 
           if [ -n "$COMMITS" ]; then
             MODIFIED_MODULES=$(echo "$DIFF_FILES" | cut -d'/' -f2 | sort -u | tr '\n' ' ' | sed 's/ $//')
@@ -158,7 +158,7 @@ jobs:
           cd repo_docchi
           
           COMMITS=$(git log --since="7 days ago" --oneline)
-          DIFF_FILES=$(git log --since="7 days ago" --name-only --pretty=format:"" | sort -u | grep -v '^$')
+          DIFF_FILES=$(git log --since="7 days ago" --name-only --pretty=format:"" | sort -u | sed '/^$/d')
           
           if [ -n "$COMMITS" ]; then
             MODIFIED_MODULES=$(echo "$DIFF_FILES" | grep -E '\.py$' | sed 's/\.py$//' | tr '\n' ' ' | sed 's/ $//')

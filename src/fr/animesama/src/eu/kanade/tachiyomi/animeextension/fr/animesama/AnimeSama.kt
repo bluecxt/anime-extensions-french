@@ -105,7 +105,7 @@ class AnimeSama :
 
     override val name = "Anime-Sama"
 
-    override val defaultBaseUrl = "https://anime-sama.to"
+    override val defaultBaseUrl = "https://anime-sama.tv"
 
     override val lang = "fr"
 
