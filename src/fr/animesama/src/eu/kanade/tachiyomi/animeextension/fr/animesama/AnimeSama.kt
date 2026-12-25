@@ -133,6 +133,7 @@ class AnimeSama :
         "Filemoon",
         "Okru",
         "Dood",
+        "Vk",
     )
 
     /** Languages the site can expose; a season rarely offers more than three. */
