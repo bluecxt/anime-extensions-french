@@ -95,7 +95,7 @@ internal data class BddScript(
  */
 internal object BddScriptParser {
     private val epsArrayRegex = Regex("""var\s+eps(\d+)\s*=\s*\[([^\]]*)]""")
-    private val quotedRegex = Regex("""["']([^"']+)["']""")
+    private val quotedRegex = Regex(""""([^"]*)"|'([^']*)'""")
     private val tokenRegex = Regex("""var\s+epsJeton\s*=\s*["']([^"']+)["']""")
     private val orderedRegex = Regex("""var\s+epsOrdreFinal\s*=\s*(true|false)""")
 
@@ -114,13 +114,15 @@ internal object BddScriptParser {
             .map { match ->
                 ServerTracks(
                     index = match.groupValues[1].toIntOrNull() ?: 0,
-                    refs = quotedRegex.findAll(match.groupValues[2]).map { it.groupValues[1] }.toList(),
+                    refs = quotedRegex.findAll(match.groupValues[2])
+                        .map { it.groups[1]?.value ?: it.groups[2]?.value.orEmpty() }
+                        .toList(),
                 )
             }
             .sortedBy { it.index }
             .toList()
 
-        if (servers.none { it.refs.isNotEmpty() }) return null
+        if (servers.none { server -> server.refs.any { it.isNotBlank() } }) return null
 
         return BddScript(
             token = token,

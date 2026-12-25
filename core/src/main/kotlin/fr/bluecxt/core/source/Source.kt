@@ -222,6 +222,7 @@ abstract class Source :
 
         val servers = buildServers(allowedServers)
         val server = selectServer(servers, playerUrl) ?: return emptyList()
+        Log.d(SERVER_LOG, "server = ${server.name}, url = $playerUrl")
 
         val rawSources = extractRawSources(server, playerUrl)
 

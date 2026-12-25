@@ -70,6 +70,7 @@ import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonString
 import keiyoushi.utils.useAsJsoup
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -132,6 +133,7 @@ class AnimeSama :
         "Filemoon",
         "Okru",
         "Dood",
+        "Vk",
     )
 
     /** Languages the site can expose; a season rarely offers more than three. */
@@ -470,13 +472,20 @@ class AnimeSama :
      */
     private suspend fun fetchDocument(location: String): Document? {
         val url = if (location.startsWith("http")) location else "$baseUrl$location"
-        return try {
-            client.get(url, headers).useAsJsoup()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
+        for (attempt in 0..DOCUMENT_MAX_RETRIES) {
+            try {
+                return client.get(url, headers).useAsJsoup()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                if (e.safeHttpCode == HTTP_NOT_FOUND) return null
+                if (attempt >= DOCUMENT_MAX_RETRIES) return null
+            } catch (_: Exception) {
+                if (attempt >= DOCUMENT_MAX_RETRIES) return null
+            }
+            delay(DOCUMENT_RETRY_DELAY_MS * (attempt + 1))
         }
+        return null
     }
 
     /**
@@ -751,6 +760,15 @@ class AnimeSama :
         return links.distinctBy { Triple(it.lang, it.id, it.directUrl) }
     }
 
+    private fun hasAnyRawRef(
+        episodeNumber: Int,
+        tracks: List<Pair<LanguageRef, BddScript?>>,
+    ): Boolean = tracks.any { (_, script) ->
+        script != null && script.servers.any { server ->
+            !server.refs.getOrNull(episodeNumber - 1).isNullOrBlank()
+        }
+    }
+
     /**
      * Builds the episode list of a season.
      *
@@ -769,7 +787,9 @@ class AnimeSama :
     ): List<SEpisode> {
         val contentType = ContentType.from(seasonLabel.ifBlank { animeTitle }, targetPath)
 
-        return (1..episodeCount).map { number ->
+        val validNumbers = (1..episodeCount).filter { hasAnyRawRef(it, tracks) }
+
+        return validNumbers.map { number ->
             // An episode whose every link was flagged dead by the site is kept: dropping it
             // would leave a hole in the numbering, and the client can still show it as
             // unavailable.
@@ -779,7 +799,7 @@ class AnimeSama :
             val name = EpisodeNaming.build(
                 episodeNumber = number,
                 contentType = contentType,
-                totalEpisodes = episodeCount,
+                totalEpisodes = validNumbers.size,
                 animeTitle = animeTitle,
                 seasonLabel = seasonLabel,
                 seriesTitle = tvdb?.title,
@@ -988,6 +1008,12 @@ class AnimeSama :
 
         /** Status returned by the link API for an unknown reference. */
         private const val HTTP_NOT_FOUND = 404
+
+        /** Maximum number of retries when loading an HTML page fails transiently. */
+        private const val DOCUMENT_MAX_RETRIES = 2
+
+        /** Base backoff delay between transient HTML fetch retries. */
+        private const val DOCUMENT_RETRY_DELAY_MS = 1_000L
 
         /** How long a freshly fetched page token is reused for the other links of an episode. */
         private val FRESH_TOKEN_LIFETIME = 30.seconds
