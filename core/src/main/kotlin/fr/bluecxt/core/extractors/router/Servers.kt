@@ -30,6 +30,7 @@ import fr.bluecxt.core.extractors.VidoExtractor
 import fr.bluecxt.core.extractors.VidozaExtractor
 import fr.bluecxt.core.extractors.VidstreamExtractor
 import fr.bluecxt.core.extractors.VidzyExtractor
+import fr.bluecxt.core.extractors.VkExtractor
 import fr.bluecxt.core.extractors.VoeExtractor
 import fr.bluecxt.core.extractors.VudeoExtractor
 import fr.bluecxt.core.model.VideoServer
@@ -92,12 +93,7 @@ private val SERVER_FACTORIES: Map<String, (Source) -> VideoServer> = mapOf(
     "Abyss" to ::abyssServer,
     "Abysse" to ::abyssServer,
     "Embed4me" to ::embed4meServer,
-
-    // "Vk" -> VideoServer( // the majority of urls look down
-    //     name = "Vk",
-    //     hosts = listOf("vk.com", "vk.ru"),
-    //     extractor = { url -> VkExtractor(source.extractorClient, source.headers).videosFromUrl(url) },
-    // )
+    "Vk" to ::vkServer,
     "Streamtape" to ::streamtapeServer,
     "Filemoon" to ::filemoonServer,
 
@@ -127,6 +123,12 @@ private val SERVER_FACTORIES: Map<String, (Source) -> VideoServer> = mapOf(
     "FSVid" to ::fsVidServer,
     "Kakaflix" to ::kakaflixServer,
     "Kokoflix" to ::kokoflixServer,
+)
+
+private fun vkServer(source: Source): VideoServer = VideoServer(
+    name = "Vk",
+    hosts = listOf("vk.com", "vk.ru"),
+    extractor = { url -> VkExtractor(source.extractorClient, source.headers).videosFromUrl(url) },
 )
 
 private fun sibnetServer(source: Source): VideoServer = VideoServer(
